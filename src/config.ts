@@ -61,7 +61,7 @@ export const SPOTIFY_CLIENT_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID || "";
 
 // Where Spotify sends the sign-in popup back to. Derived rather than configured
 // so it is right in dev and in production without either being remembered: the
-// site's own base URL, which is `/geotracks/` (see `vite.config.ts`).
+// site's own base URL, which is `/` (see `vite.config.ts`).
 //
 // It must match a **Redirect URI** registered on the Spotify app *exactly*,
 // trailing slash included. In production that is the Pages URL, and production

@@ -6,13 +6,13 @@
 // whole 800×400 was visible: on any screen narrower than 2:1 the sides were
 // cropped away and the pan bounds refused to bring them back — Japan sat half off
 // the right edge for good. And the extent was the viewBox rather than the world,
-// so the sea margin the projection leaves under Antarctica showed as a band at
+// so the sea margin the projection leaves around the world showed as a band at
 // the bottom of a fully panned map.
 //
 // So the viewBox now takes the box's own shape, the projection is scaled to
 // cover (or fit) it, and the pan bounds start from the world's own projected
-// edges. Panning stops with the land flush against the top and bottom of the
-// frame, and goes on sideways until either edge is in the middle of the screen.
+// edges. Panning goes on until any edge of the world is in the middle of the
+// screen, so any country — Japan, say — can be brought to the centre.
 import { geoEqualEarth, geoPath } from "d3-geo";
 import type { GeoProjection } from "d3-geo";
 
@@ -50,7 +50,7 @@ export interface MapViewport {
   scale: number;
   /** Puts the world's centre at the viewBox's centre. */
   translate: [number, number];
-  /** The world's projected edges. `panExtent` adds the sideways slack. */
+  /** The world's projected edges. `panExtent` adds the slack past them. */
   extent: Extent;
 }
 
@@ -101,19 +101,19 @@ export function mapViewport(
 /**
  * How far d3-zoom may pan at a zoom level.
  *
- * Up and down, to the world's edges and no further: the land stops flush with
- * the frame. Sideways, past them by half the screen, so either edge of the
+ * Past the world's edges by half the screen, on both axes, so any edge of the
  * world can be brought to the middle — Japan can sit in the centre instead of
  * against the right edge, under whatever panel is there. The slack is half the
  * viewBox at zoom 1 and shrinks as the map zooms in, so it is always half a
  * screen: the player can never pan the world out of sight.
  */
 export function panExtent(viewport: MapViewport, zoom: number): Extent {
-  const slack = viewport.width / 2 / zoom;
+  const slackX = viewport.width / 2 / zoom;
+  const slackY = viewport.height / 2 / zoom;
   const [[left, top], [right, bottom]] = viewport.extent;
   return [
-    [left - slack, top],
-    [right + slack, bottom],
+    [left - slackX, top - slackY],
+    [right + slackX, bottom + slackY],
   ];
 }
 

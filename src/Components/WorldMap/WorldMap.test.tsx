@@ -233,7 +233,7 @@ describe("WorldMap", () => {
       expect(scaleOf(target("Monaco"))).toBe("scale(0.25)");
     });
 
-    it("bounds panning to the world, with half a screen of slack sideways", () => {
+    it("bounds panning to the world, with half a screen of slack", () => {
       renderMap();
       const viewport = mapViewport(0, 0, true);
       const extent = () =>
@@ -241,8 +241,7 @@ describe("WorldMap", () => {
           .getByTestId("zoomable-group")
           .getAttribute("data-translate-extent");
 
-      // Flush with the land up and down; sideways, either edge of the world
-      // can come to the middle of the screen.
+      // Any edge of the world can come to the middle of the screen.
       expect(extent()).toBe(JSON.stringify(panExtent(viewport, 1)));
 
       // The slack is half a screen at every zoom, so it shrinks in world units.

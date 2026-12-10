@@ -34,9 +34,8 @@ import { CHROME_CLEARANCE, safeArea } from "../../layout";
 const MAX_ZOOM = 24;
 
 // The viewBox, the projection and the pan bounds all follow the box the map is
-// drawn in: see `src/map/viewport.ts`. Up and down, panning stops with the land
-// flush against the frame; sideways, it goes on until either edge of the world
-// is in the middle of the screen.
+// drawn in: see `src/map/viewport.ts`. Panning goes on until any edge of the
+// world is in the middle of the screen, and no further.
 
 // How far above the pointer the hover tooltip floats, in px.
 const TOOLTIP_LIFT = 12;
@@ -215,7 +214,7 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   // One projection per viewport: the countries are projected once per change of
   // shape, never per render.
   const projection = useMemo(() => projectionFor(viewport), [viewport]);
-  // Recomputed per zoom level so the sideways slack stays half a screen.
+  // Recomputed per zoom level so the slack stays half a screen.
   const extent = useMemo(() => panExtent(viewport, zoom), [viewport, zoom]);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);

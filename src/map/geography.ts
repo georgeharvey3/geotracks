@@ -34,6 +34,18 @@ export type CountryFeature = {
 };
 
 /**
+ * Shapes the geometry holds and the map does not draw.
+ *
+ * Antarctica: no music comes from it, so it is never an answer, and it is not a
+ * country the player can guess (it is not in `countries.json`). On Equal Earth
+ * it is also the widest shape on the map — a band of land along the whole
+ * bottom edge, which sets how far the world reaches down and so how the map is
+ * framed. It goes here rather than in `build-map-geometry.mjs`, so that a
+ * regeneration cannot bring it back as an unnamed shape.
+ */
+const UNDRAWN: ReadonlySet<string> = new Set(["AQ"]);
+
+/**
  * The same shapes as GeoJSON, expanded once for the life of the page.
  *
  * TopoJSON is what ships — the arcs between two countries are stored once — but
@@ -45,10 +57,12 @@ export type CountryFeature = {
  * does, and every map that mounts thereafter has them in its first render
  * (see `BaseMap`'s `Countries`).
  */
-export const countryFeatures: CountryFeature[] = feature(
-  topoJSON as unknown as Topology,
-  topoJSON.objects.countries as unknown as GeometryCollection,
-).features as unknown as CountryFeature[];
+export const countryFeatures: CountryFeature[] = (
+  feature(
+    topoJSON as unknown as Topology,
+    topoJSON.objects.countries as unknown as GeometryCollection,
+  ).features as unknown as CountryFeature[]
+).filter((country) => !UNDRAWN.has(country.id ?? ""));
 
 export type StragglerMarker = {
   code: string;

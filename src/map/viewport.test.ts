@@ -35,7 +35,7 @@ describe("mapViewport", () => {
   });
 
   // The extent is the land's own edge, so a map panned all the way down stops
-  // with Antarctica on the frame rather than a band of sea under it.
+  // with the land on the frame rather than a band of sea under it.
   it("bounds panning at the world's edges, not the box's", () => {
     const v = mapViewport(2400, 600, true);
     expect(v.extent[1][1] - v.height / 2).toBeCloseTo(height(v) / 2);
@@ -58,20 +58,16 @@ describe("mapViewport", () => {
 
   // Pan past the edge: either edge of the world can come to the middle of the
   // screen, so Japan can sit in the centre rather than against the frame.
-  it("lets either edge of the world pan to the middle of the screen", () => {
+  it("lets any edge of the world pan to the middle of the screen", () => {
     const v = mapViewport(1440, 900, true);
     for (const zoom of [1, 4]) {
-      const [[left], [right]] = panExtent(v, zoom);
-      const halfScreen = v.width / 2 / zoom;
-      expect(v.extent[0][0] - left).toBeCloseTo(halfScreen);
-      expect(right - v.extent[1][0]).toBeCloseTo(halfScreen);
+      const [[left, top], [right, bottom]] = panExtent(v, zoom);
+      const halfWidth = v.width / 2 / zoom;
+      const halfHeight = v.height / 2 / zoom;
+      expect(v.extent[0][0] - left).toBeCloseTo(halfWidth);
+      expect(right - v.extent[1][0]).toBeCloseTo(halfWidth);
+      expect(v.extent[0][1] - top).toBeCloseTo(halfHeight);
+      expect(bottom - v.extent[1][1]).toBeCloseTo(halfHeight);
     }
-  });
-
-  it("adds no slack up and down, so the land stays flush with the frame", () => {
-    const v = mapViewport(2400, 600, true);
-    const [[, top], [, bottom]] = panExtent(v, 3);
-    expect(top).toBe(v.extent[0][1]);
-    expect(bottom).toBe(v.extent[1][1]);
   });
 });

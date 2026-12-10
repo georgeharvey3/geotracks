@@ -20,6 +20,7 @@ import {
   startInfinite,
   submitGuess,
   wrongCountriesFor,
+  runScore,
 } from "./test/appHarness";
 
 // Integration tests mount the real <App> (real reducer, context, routing and
@@ -371,7 +372,7 @@ describe("App integration", () => {
         );
       }
 
-      expect(screen.getByText("1500 points")).toBeInTheDocument();
+      expect(runScore()).toHaveTextContent(/^1500$/);
     });
 
     it("scores a map guess exactly like a typed one", async () => {

@@ -47,8 +47,11 @@ CSS. One resolved value in all three keeps a single red on screen.
   the page. A readout the player never acts on may take a corner of the map on
   its own plaque — the panel's treatment (opaque, ink-outlined, 20px) but
   click-through — as Competition's standings do; controls stay in the panel.
-- **Run summary (content page over an app surface)** — the Workbench shell with
-  the panel scrolling its Turn result rows.
+- **Run summary (content page over an app surface)** — the map, with a strip of
+  the Run's album covers along its bottom edge instead of a corner panel. The
+  strip ends in the score tile: the score on top of the name box. A picked
+  cover opens its details on a card above the strip. The strip and the card
+  take the panel's treatment (opaque, ink-outlined, 20px).
 
 **Installed to a home screen, the family reaches one element further up: the
 status bar.** There is no browser chrome between it and the page, so the OS

@@ -42,11 +42,12 @@ const defaultProps = {
   onShowLeaderboard: vi.fn(),
 };
 
-/** The row for a turn, reached through the country it names. */
+/** The cover for a turn, reached through the country it names. */
 const row = (turnNumber: number, country: string) =>
   screen
-    .getByText(`${turnNumber}. ${country}`)
-    .closest("[data-turn-outcome]") as HTMLElement;
+    .getAllByText(`${turnNumber}. ${country}`)
+    .map((label) => label.closest("[data-turn-outcome]"))
+    .find((cover) => cover !== null) as HTMLElement;
 
 describe("RunSummary", () => {
   it("lights a row's country on the map while the pointer is on the row", async () => {
@@ -64,12 +65,35 @@ describe("RunSummary", () => {
     expect(france).toHaveAttribute("fill", OUTCOME_FILLS["named-first"]);
   });
 
+  it("opens a turn's details and lights its country when its cover is picked", async () => {
+    setHoverCapability(false);
+    render(<RunSummary {...defaultProps} />);
+    const japan = await screen.findByLabelText("Japan");
+    expect(screen.queryByTestId("turn-detail")).not.toBeInTheDocument();
+
+    // A tap holds where a hover only previews, so this works on touch too.
+    fireEvent.click(row(2, "Japan"));
+    const detail = screen.getByTestId("turn-detail");
+    expect(detail).toHaveTextContent("2. Japan");
+    expect(detail).toHaveTextContent("Missed in 1 guesses");
+    expect(detail.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://open.spotify.com/track/Japan",
+    );
+    expect(japan).toHaveAttribute("fill", MAP_FILLS.highlight);
+
+    // Picking it again closes it.
+    fireEvent.click(row(2, "Japan"));
+    expect(screen.queryByTestId("turn-detail")).not.toBeInTheDocument();
+    expect(japan).toHaveAttribute("fill", OUTCOME_FILLS.missed);
+  });
+
   it("leaves the map alone on a device with no hovering pointer", async () => {
     setHoverCapability(false);
     render(<RunSummary {...defaultProps} />);
     const france = await screen.findByLabelText("France");
 
-    // Nothing to light: the country printed in the row does that job instead.
+    // Nothing to light on hover: picking the cover does that job instead.
     fireEvent.mouseEnter(row(1, "France"));
     expect(france).toHaveAttribute("fill", OUTCOME_FILLS["named-first"]);
   });

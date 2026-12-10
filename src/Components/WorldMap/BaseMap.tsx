@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Box, useMediaQuery } from "@mui/material";
+import { Box } from "@mui/material";
 import {
   ComposableMap,
   Geography,
@@ -25,26 +25,17 @@ import {
   polygonCodes,
   stragglerMarkers,
 } from "../../map/geography";
-import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
+import { mapViewport, panExtent, projectionFor } from "../../map/viewport";
+import { CHROME_CLEARANCE, safeArea } from "../../layout";
 
 // How far in the player may zoom. Generous, because the furniture is
 // counter-scaled: zooming is how you separate a crowded archipelago and reach
 // the country under a pile of hints.
 const MAX_ZOOM = 24;
 
-// The SVG viewBox, which the projection is sized to fill (`geoEqualEarth` at
-// scale 145 spans almost exactly this box).
-const MAP_WIDTH = 800;
-const MAP_HEIGHT = 400;
-
-// Panning is bounded to the world itself: d3-zoom measures its extent from the
-// viewBox, so clamping the translation to the same box means the viewport can
-// never leave the map. At zoom 1 that pins it outright; zoomed in, the player
-// can reach any edge but not drag the world off into empty sea and lose it.
-const WORLD_EXTENT: [[number, number], [number, number]] = [
-  [0, 0],
-  [MAP_WIDTH, MAP_HEIGHT],
-];
+// The viewBox, the projection and the pan bounds all follow the box the map is
+// drawn in: see `src/map/viewport.ts`. Panning goes on until any edge of the
+// world is in the middle of the screen, and no further.
 
 // How far above the pointer the hover tooltip floats, in px.
 const TOOLTIP_LIFT = 12;
@@ -127,15 +118,6 @@ interface BaseMapProps {
   armOnTouch: boolean;
   onCommit: (countryName: string) => void;
   /**
-   * Whether the map covers its box whatever the shape of it. The default is the
-   * app surfaces' rule — cover in landscape, and in portrait fit the whole world
-   * into the band the layout leaves below the chrome, because covering a tall
-   * box crops away most of the world's width. A map that is only the ground
-   * under a page, with nothing laid out beside it and no chrome to stay clear
-   * of, passes `true` and covers in both.
-   */
-  cover?: boolean;
-  /**
    * Whether the straggler point-markers are drawn. They exist so that every
    * *guessable* country has a target big enough to hit; a surface that picks
    * nothing has no targets, and the dots are then the only thing on it that
@@ -174,7 +156,7 @@ interface BaseMapProps {
    * `settle` is the way back: it starts at nothing and draws the night on.
    * `none` is a map that was never under anything.
    *
-   * It is a parameter and not a fact about the map, like `cover` and
+   * It is a parameter and not a fact about the map, like
    * `showStragglers`: this component still knows nothing about which surface is
    * calling it (ADR-0003).
    */
@@ -194,15 +176,46 @@ interface BaseMapProps {
  */
 const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   const hasHover = useHasHover();
-  const isLandscape = useMediaQuery(LANDSCAPE_QUERY);
-  // Covering crops the world; fitting shows all of it under the layout's
-  // chrome. Landscape covers because the crop it takes is only the empty polar
-  // bands, and a caller that owns the whole box covers whatever its shape.
-  const covers = props.cover === true || isLandscape;
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [armedCode, setArmedCode] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const frameBoxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  // Measured before paint, so the first frame on screen is already the right
+  // shape. Where there is nothing to measure (jsdom), the size stays 0 and the
+  // viewport falls back to the 800×400 box every map used to have.
+  useLayoutEffect(() => {
+    const box = frameBoxRef.current;
+    if (!box) return;
+    const measure = () => {
+      const { width, height } = box.getBoundingClientRect();
+      setSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  const viewport = useMemo(
+    // Every map covers its box, in portrait too: fitting a tall box left a thin
+    // strip of world in a band of sea, and the sides covering crops away are
+    // reachable now that panning goes past the world's edges.
+    () => mapViewport(size.width, size.height, true),
+    [size.width, size.height],
+  );
+  // One projection per viewport: the countries are projected once per change of
+  // shape, never per render.
+  const projection = useMemo(() => projectionFor(viewport), [viewport]);
+  // Recomputed per zoom level so the slack stays half a screen.
+  const extent = useMemo(() => panExtent(viewport, zoom), [viewport, zoom]);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -343,30 +356,24 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
           container, so the container's box stays the frame the pointer
           coordinates and the tooltip are both measured against. */}
       <Box
+        ref={frameBoxRef}
         sx={{
           position: "absolute",
           inset: 0,
-          // Portrait fits the whole world into what the chrome leaves. The
-          // covering case deliberately takes no inset at all: a ground should
-          // run under the notch, and cropping it there would put a cream band
-          // along the top of the phone.
-          top: covers ? 0 : safeArea("top", CHROME_CLEARANCE),
         }}
       >
         <ComposableMap
-          projection="geoEqualEarth"
-          projectionConfig={{ scale: 145 }}
-          width={MAP_WIDTH}
-          height={MAP_HEIGHT}
-          // Landscape covers the viewport, cropping the empty polar bands;
-          // portrait fits the world into the band the layout reserves for it.
-          preserveAspectRatio={covers ? "xMidYMid slice" : "xMidYMid meet"}
+          // The viewBox has the box's own shape, so nothing is cropped by CSS:
+          // what d3-zoom thinks is on screen is what is on screen.
+          projection={projection as never}
+          width={viewport.width}
+          height={viewport.height}
           style={{ width: "100%", height: "100%", display: "block" }}
         >
           <ZoomableGroup
             minZoom={1}
             maxZoom={MAX_ZOOM}
-            translateExtent={WORLD_EXTENT}
+            translateExtent={extent}
             onMove={handleMove}
           >
             <Countries>

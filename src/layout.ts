@@ -5,10 +5,9 @@
  *
  *   Landscape — the viewport is close enough to the world's own shape that the
  *     map can cover it edge to edge, and the panel floats over one corner.
- *   Portrait — a full-width world is only half the viewport wide in height, so
- *     covering would crop away most of its width. The two stack instead: the
- *     panel is a tray at the bottom sized to its own content, and the map takes
- *     every pixel it leaves.
+ *   Portrait — the two stack: the panel is a tray at the bottom sized to its
+ *     own content, and the map covers every pixel it leaves. The world fills the
+ *     band's height and the player pans sideways to the rest of it.
  */
 export const LANDSCAPE_QUERY = "(min-aspect-ratio: 13/10)";
 

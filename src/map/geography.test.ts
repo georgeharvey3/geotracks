@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import countriesJSON from "../countries.json";
 import {
   countryCodeByName,
+  countryFeatures,
   countryNameByCode,
   polygonCodes,
   stragglerMarkers,
@@ -71,5 +72,10 @@ describe("map geography", () => {
 
     expect(polygonCodes.has("SS")).toBe(true);
     expect(countryNameByCode("SS")).toBe("South Sudan");
+  });
+
+  it("does not draw Antarctica, and does not offer it as a guess", () => {
+    expect(countryFeatures.some((country) => country.id === "AQ")).toBe(false);
+    expect(countryNameByCode("AQ")).toBeUndefined();
   });
 });

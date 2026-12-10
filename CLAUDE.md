@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Development Commands
 
-- `npm start` (alias `npm run dev`) — Run the Vite dev server (localhost:5173, served under the `/geotracks/` base)
+- `npm start` (alias `npm run dev`) — Run the Vite dev server (localhost:5173, served at the root)
 - `npm test` — Run the unit-test suite once under Vitest; `npm run test:watch` for interactive watch mode
 - `npm run build` — Type-check (`tsc`) then produce a production bundle in `dist/`
 - `npm run preview` — Serve the production `dist/` build locally
@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### CI/CD & deployment
 
-Deployment is fully automated via GitHub Actions (`.github/workflows/ci.yml`) — there is no local `deploy` script. Every push and PR runs a `quality` job (lint + `tsc --noEmit` + `vitest run` + `vite build`) on the Node version pinned in `.nvmrc`. On push to `main`, a `deploy` job (gated `needs: quality`) publishes `dist/` to GitHub Pages via `actions/configure-pages` → `actions/upload-pages-artifact` → `actions/deploy-pages`. The repo's Pages **Source** must be set to **"GitHub Actions"** (Settings → Pages).
+Deployment is fully automated via GitHub Actions (`.github/workflows/ci.yml`) — there is no local `deploy` script. Every push and PR runs a `quality` job (lint + `tsc --noEmit` + `vitest run` + `vite build`) on the Node version pinned in `.nvmrc`. On push to `main`, a `deploy` job (gated `needs: quality`) publishes `dist/` to GitHub Pages via `actions/configure-pages` → `actions/upload-pages-artifact` → `actions/deploy-pages`. The repo's Pages **Source** must be set to **"GitHub Actions"** (Settings → Pages), and its **Custom domain** to `geotracks.gharvey.dev`, served by a Cloudflare `CNAME geotracks → georgeharvey3.github.io` (DNS only, so GitHub can issue the certificate). The domain is set in the Pages settings, not by a `CNAME` file: an Actions deploy ignores one.
 
 ### Branching
 
@@ -233,7 +233,7 @@ The **review screen** ([ADR-0006](docs/adr/0006-suggestions-reviewed-in-app-behi
 - **Album metadata is still oEmbed** for the row itself, public and credential-free, as `useSpotifyPlayer` already uses for Songs. A row whose album will not resolve keeps its country, note and link, and can still be accepted — the accept path reads the catalogue, not oEmbed.
 - **`communityAlbums/` has a write branch now** (ADR-0007 gave it none): admin uid only, **create-only** (`!data.exists()`), with `.validate` on every field and no key it does not name. Create-only is the **freeze discipline** enforced by a server for the first time — an album whose `liveFrom` has passed changes somebody's day if edited. The script still bypasses rules through the owner's CLI, so a correction is possible on purpose and not by accident.
 - **Accepting reports rather than throws.** `useAdmin.accept` answers with what happened — expired token, album Spotify does not have, a track already in the Library and the album holding it, an unknown country code, a refused write — because each is something the reviewer is told and can act on. The duplicate check reads `communityAlbums` **fresh**, not from the copy the app booted with.
-- **What it costs to set up:** the Google provider enabled in the Firebase console; the uid pasted into `database.rules.json` and deployed (until then the screen denies everyone including its author, which is why the denied state **prints the uid** — the first sign-in is always denied, and is what bootstraps the rule); `georgeharvey3.github.io` on Firebase's **Authorized domains** list, or Google sign-in fails on the deployed screen; and, for accepting, `https://georgeharvey3.github.io/geotracks/` registered as a Redirect URI on the Spotify app with `VITE_SPOTIFY_CLIENT_ID` set as a repository **variable** for CI. Unset, the screen says so and points at the terminal.
+- **What it costs to set up:** the Google provider enabled in the Firebase console; the uid pasted into `database.rules.json` and deployed (until then the screen denies everyone including its author, which is why the denied state **prints the uid** — the first sign-in is always denied, and is what bootstraps the rule); `geotracks.gharvey.dev` on Firebase's **Authorized domains** list, or Google sign-in fails on the deployed screen; and, for accepting, `https://geotracks.gharvey.dev/` registered as a Redirect URI on the Spotify app with `VITE_SPOTIFY_CLIENT_ID` set as a repository **variable** for CI. Unset, the screen says so and points at the terminal.
 - **Accepting is exercised in production, and cannot be exercised locally.** Firebase Auth authorizes `localhost` and refuses IP literals; Spotify refuses `localhost` and requires `127.0.0.1`. Both sign-ins are on the same page, so no local origin satisfies both — at `localhost` the Spotify popup dies, at `127.0.0.1` Google never signs you in. So **`VITE_SPOTIFY_CLIENT_ID` is deliberately left unset in `.env`**: locally the screen reads and rejects and says accepting is done from the terminal, which is the truth and is what the script is for. An HTTPS dev server on a hostname both consoles accept would fix it and is deliberately not set up (ADR-0008).
 
 ### Geo Hints System
@@ -283,7 +283,7 @@ When enabled, incorrect guesses show distance (km) and compass direction (N/NE/E
 - `src/Components/AlbumArt/AlbumArt.tsx` — A Song's artwork with its placeholder, shared by the reveal card and the summary rows
 - `src/layout.ts` — Shared game-screen geometry: `LANDSCAPE_QUERY`/`LANDSCAPE_MEDIA`, `CHROME_CLEARANCE`, `PORTRAIT_PANEL_MAX_HEIGHT`, and `safeArea` — the notch and home-indicator insets every piece of floating chrome adds
 - `src/hooks/useThemeColor.ts` — The installed app's status bar, stood on the ground its screen's family stands on
-- `index.html` — Where the app says it is installable: `viewport-fit=cover`, the Apple meta tags and the icon links. Vite rewrites the `/`-absolute hrefs with the `/geotracks/` base
+- `index.html` — Where the app says it is installable: `viewport-fit=cover`, the Apple meta tags and the icon links. Vite rewrites the `/`-absolute hrefs with the base, which is `/`
 - `public/manifest.json` — The web app manifest: `display: standalone`, relative `start_url`/`scope`, and both icon purposes
 - `src/types.ts` — Shared TypeScript types
 - `design.md` — The locked design system (read before any visual change)

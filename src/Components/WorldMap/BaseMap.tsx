@@ -25,7 +25,7 @@ import {
   polygonCodes,
   stragglerMarkers,
 } from "../../map/geography";
-import { mapViewport, projectionFor } from "../../map/viewport";
+import { mapViewport, panExtent, projectionFor } from "../../map/viewport";
 import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
 
 // How far in the player may zoom. Generous, because the furniture is
@@ -34,9 +34,9 @@ import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
 const MAX_ZOOM = 24;
 
 // The viewBox, the projection and the pan bounds all follow the box the map is
-// drawn in: see `src/map/viewport.ts`. Panning is bounded to the world's own
-// projected edges, so a covering map pans along the axis it overflows on, every
-// coast can be brought on screen, and the land stops flush with the frame.
+// drawn in: see `src/map/viewport.ts`. Up and down, panning stops with the land
+// flush against the frame; sideways, it goes on until either edge of the world
+// is in the middle of the screen.
 
 // How far above the pointer the hover tooltip floats, in px.
 const TOOLTIP_LIFT = 12;
@@ -226,6 +226,8 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   // One projection per viewport: the countries are projected once per change of
   // shape, never per render.
   const projection = useMemo(() => projectionFor(viewport), [viewport]);
+  // Recomputed per zoom level so the sideways slack stays half a screen.
+  const extent = useMemo(() => panExtent(viewport, zoom), [viewport, zoom]);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -388,7 +390,7 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
           <ZoomableGroup
             minZoom={1}
             maxZoom={MAX_ZOOM}
-            translateExtent={viewport.extent}
+            translateExtent={extent}
             onMove={handleMove}
           >
             <Countries>

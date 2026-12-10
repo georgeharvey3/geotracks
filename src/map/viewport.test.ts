@@ -1,4 +1,4 @@
-import { mapViewport } from "./viewport";
+import { mapViewport, panExtent } from "./viewport";
 
 const width = (v: ReturnType<typeof mapViewport>) =>
   v.extent[1][0] - v.extent[0][0];
@@ -54,5 +54,24 @@ describe("mapViewport", () => {
   it("keeps the furniture the size it was on screen", () => {
     const v = mapViewport(1440, 900, true);
     expect(900 / v.height).toBeCloseTo(Math.max(1440 / 800, 900 / 400));
+  });
+
+  // Pan past the edge: either edge of the world can come to the middle of the
+  // screen, so Japan can sit in the centre rather than against the frame.
+  it("lets either edge of the world pan to the middle of the screen", () => {
+    const v = mapViewport(1440, 900, true);
+    for (const zoom of [1, 4]) {
+      const [[left], [right]] = panExtent(v, zoom);
+      const halfScreen = v.width / 2 / zoom;
+      expect(v.extent[0][0] - left).toBeCloseTo(halfScreen);
+      expect(right - v.extent[1][0]).toBeCloseTo(halfScreen);
+    }
+  });
+
+  it("adds no slack up and down, so the land stays flush with the frame", () => {
+    const v = mapViewport(2400, 600, true);
+    const [[, top], [, bottom]] = panExtent(v, 3);
+    expect(top).toBe(v.extent[0][1]);
+    expect(bottom).toBe(v.extent[1][1]);
   });
 });

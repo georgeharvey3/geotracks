@@ -10,8 +10,9 @@
 // the bottom of a fully panned map.
 //
 // So the viewBox now takes the box's own shape, the projection is scaled to
-// cover (or fit) it, and the pan bounds are the world's own projected edges.
-// Panning reaches every coast, and stops with the land flush against the frame.
+// cover (or fit) it, and the pan bounds start from the world's own projected
+// edges. Panning stops with the land flush against the top and bottom of the
+// frame, and goes on sideways until either edge is in the middle of the screen.
 import { geoEqualEarth, geoPath } from "d3-geo";
 import type { GeoProjection } from "d3-geo";
 
@@ -49,7 +50,7 @@ export interface MapViewport {
   scale: number;
   /** Puts the world's centre at the viewBox's centre. */
   translate: [number, number];
-  /** The world's projected edges: how far d3-zoom may pan. */
+  /** The world's projected edges. `panExtent` adds the sideways slack. */
   extent: Extent;
 }
 
@@ -95,6 +96,25 @@ export function mapViewport(
       [width / 2 + halfW, height / 2 + halfH],
     ],
   };
+}
+
+/**
+ * How far d3-zoom may pan at a zoom level.
+ *
+ * Up and down, to the world's edges and no further: the land stops flush with
+ * the frame. Sideways, past them by half the screen, so either edge of the
+ * world can be brought to the middle — Japan can sit in the centre instead of
+ * against the right edge, under whatever panel is there. The slack is half the
+ * viewBox at zoom 1 and shrinks as the map zooms in, so it is always half a
+ * screen: the player can never pan the world out of sight.
+ */
+export function panExtent(viewport: MapViewport, zoom: number): Extent {
+  const slack = viewport.width / 2 / zoom;
+  const [[left, top], [right, bottom]] = viewport.extent;
+  return [
+    [left - slack, top],
+    [right + slack, bottom],
+  ];
 }
 
 /** The Equal Earth projection a viewport describes. */

@@ -10,7 +10,7 @@ import WorldMap from "./WorldMap";
 import getProximityColor from "../../helpers/getProximityColor";
 import { setHoverCapability } from "../../test/hoverCapability";
 import { zoomTo } from "../../test/zoomableGroupFake";
-import { mapViewport } from "../../map/viewport";
+import { mapViewport, panExtent } from "../../map/viewport";
 import { Guess } from "../../types";
 
 vi.mock("react-simple-maps", async (importOriginal) => ({
@@ -233,15 +233,21 @@ describe("WorldMap", () => {
       expect(scaleOf(target("Monaco"))).toBe("scale(0.25)");
     });
 
-    it("bounds panning to the world's own edges", () => {
+    it("bounds panning to the world, with half a screen of slack sideways", () => {
       renderMap();
+      const viewport = mapViewport(0, 0, false);
+      const extent = () =>
+        screen
+          .getByTestId("zoomable-group")
+          .getAttribute("data-translate-extent");
 
-      // The world's projected edges, not the viewBox: panning stops with the
-      // land flush against the frame, and never drags the world off screen.
-      expect(screen.getByTestId("zoomable-group")).toHaveAttribute(
-        "data-translate-extent",
-        JSON.stringify(mapViewport(0, 0, false).extent),
-      );
+      // Flush with the land up and down; sideways, either edge of the world
+      // can come to the middle of the screen.
+      expect(extent()).toBe(JSON.stringify(panExtent(viewport, 1)));
+
+      // The slack is half a screen at every zoom, so it shrinks in world units.
+      zoomTo(4);
+      expect(extent()).toBe(JSON.stringify(panExtent(viewport, 4)));
     });
 
     it("keeps country outlines hairline-thin as the map zooms in", () => {

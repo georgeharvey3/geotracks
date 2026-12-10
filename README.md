@@ -2,7 +2,7 @@
 
 GeoTracks is a music geography guessing game. Players listen to a short Spotify clip and guess the country the track comes from. Wrong guesses can reveal how far away — and in which direction — the correct country lies.
 
-🎮 **Play it:** https://georgeharvey3.github.io/geotracks
+🎮 **Play it:** https://geotracks.gharvey.dev
 
 ## Game Modes
 
@@ -76,7 +76,7 @@ node scripts/migrate-scores.mjs          # dry run — prints the plan
 node scripts/migrate-scores.mjs --apply  # perform the migration
 ```
 
-For the client to sign in, add **Anonymous** as a sign-in provider in the Firebase console (Authentication → Sign-in method), and add the app's origins under Authentication → Settings → Authorized domains: `georgeharvey3.github.io` and `localhost`.
+For the client to sign in, add **Anonymous** as a sign-in provider in the Firebase console (Authentication → Sign-in method), and add the app's origins under Authentication → Settings → Authorized domains: `geotracks.gharvey.dev` and `localhost`.
 
 ### Key Files
 
@@ -92,7 +92,7 @@ For the client to sign in, add **Anonymous** as a sign-in provider in the Fireba
 
 ## Development
 
-- `npm start` — Run the Vite dev server at [localhost:5173/geotracks/](http://localhost:5173/geotracks/)
+- `npm start` — Run the Vite dev server at [localhost:5173](http://localhost:5173/)
 - `npm test` — Run the unit-test suite once under Vitest (`npm run test:watch` for watch mode)
 - `npm run build` — Type-check and produce a production build in `dist/`
 - `npm run preview` — Serve the production build locally

@@ -1,7 +1,7 @@
 {
   "name": "geotracks",
   "version": "0.1.0",
-  "homepage": "https://georgeharvey3.github.io/geotracks",
+  "homepage": "https://geotracks.gharvey.dev",
   "private": true,
   "type": "module",
   "dependencies": {

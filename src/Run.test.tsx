@@ -22,6 +22,8 @@ import {
   startInfinite,
   summaryRow,
   turnsWithSoleAnswers,
+  runScore,
+  summaryCovers,
 } from "./test/appHarness";
 
 // Integration tests mount the real <App> (real reducer, context, routing and
@@ -55,13 +57,11 @@ describe("App integration: the end of a Run", () => {
     it("ends a Run on the score, the count, the name box and ten rows", async () => {
       await playRun();
 
-      expect(screen.getByText("1500 points")).toBeInTheDocument();
-      expect(screen.getByText("10 of 10 named")).toBeInTheDocument();
-      expect(screen.getByPlaceholderText("Name...")).toBeInTheDocument();
-      // One row per turn, each handing off to Spotify.
-      expect(screen.getAllByRole("link", { name: /Spotify/i })).toHaveLength(
-        10,
-      );
+      expect(runScore()).toHaveTextContent(/^1500$/);
+      expect(screen.getByText(/\b10 of 10 named/)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Your name")).toBeInTheDocument();
+      // One cover per turn.
+      expect(summaryCovers()).toHaveLength(10);
       // No player mounts here: the rows identify the Songs, they don't play them.
       expect(screen.queryByTestId("PlayArrowIcon")).not.toBeInTheDocument();
     });
@@ -89,8 +89,11 @@ describe("App integration: the end of a Run", () => {
       expect(row).toHaveTextContent(firstSong.album);
       expect(row.querySelector("a")).toHaveAttribute("href", firstSong.link);
 
-      // The other nine Songs are still identified by country and Album.
-      expect(screen.getAllByText("Unknown Track")).toHaveLength(9);
+      // The other Songs are still identified by country and Album.
+      const secondSong = dailySongs[1]!;
+      const second = summaryRow(2, secondSong.country);
+      expect(second).toHaveTextContent("Unknown Track");
+      expect(second).toHaveTextContent(secondSong.album);
     });
 
     it("shows the outcome, the attempts it took and the points earned", async () => {
@@ -101,8 +104,8 @@ describe("App integration: the end of a Run", () => {
       });
 
       // 75 + 60 + 0 + seven clean turns.
-      expect(screen.getByText("1185 points")).toBeInTheDocument();
-      expect(screen.getByText("9 of 10 named")).toBeInTheDocument();
+      expect(runScore()).toHaveTextContent(/^1185$/);
+      expect(screen.getByText(/\b9 of 10 named/)).toBeInTheDocument();
 
       const hinted = summaryRow(1, answerAt(0));
       expect(hinted).toHaveTextContent("Named first guess");
@@ -119,9 +122,11 @@ describe("App integration: the end of a Run", () => {
       expect(missed).toHaveTextContent("Missed in 5 guesses");
       expect(missed).toHaveTextContent("0 pts");
 
-      expect(screen.getAllByText("Named first guess")).toHaveLength(8);
-      // Hints were on for exactly one turn.
-      expect(screen.getAllByText("GeoHints")).toHaveLength(1);
+      expect(
+        summaryCovers().filter(
+          (cover) => cover.dataset.turnOutcome === "named-first",
+        ),
+      ).toHaveLength(8);
     });
 
     it("marks the answer countries on the map, and takes no guesses", async () => {
@@ -153,7 +158,7 @@ describe("App integration: the end of a Run", () => {
       // Nothing here commits: clicking a country leaves the summary as it was.
       await userEvent.click(mapTarget(wrong));
       expect(mapTarget(wrong)).not.toHaveAttribute("data-guess-state");
-      expect(screen.getByText("9 of 10 named")).toBeInTheDocument();
+      expect(screen.getByText(/\b9 of 10 named/)).toBeInTheDocument();
 
       // Hover still names every country, answer or not.
       fireEvent.mouseEnter(mapTarget(wrong));
@@ -163,7 +168,7 @@ describe("App integration: the end of a Run", () => {
     it("saves the score once, in place, without losing the recap", async () => {
       await playRun();
 
-      await userEvent.type(screen.getByPlaceholderText("Name..."), "Ada");
+      await userEvent.type(screen.getByPlaceholderText("Your name"), "Ada");
       await userEvent.click(screen.getByRole("button", { name: /Save/i }));
 
       await waitFor(() =>
@@ -173,12 +178,12 @@ describe("App integration: the end of a Run", () => {
       expect(leaderboardControl.submitScore).toHaveBeenCalledWith("Ada", 1500);
 
       // A reload would have taken all of this with it.
-      expect(screen.getByText("1500 points")).toBeInTheDocument();
-      expect(screen.getAllByRole("link", { name: /Spotify/i })).toHaveLength(
-        10,
-      );
+      expect(runScore()).toHaveTextContent(/^1500$/);
+      expect(summaryCovers()).toHaveLength(10);
       // And there is no second submit to make.
-      expect(screen.queryByPlaceholderText("Name...")).not.toBeInTheDocument();
+      expect(
+        screen.queryByPlaceholderText("Your name"),
+      ).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Save/i })).toBeNull();
     });
 
@@ -186,7 +191,7 @@ describe("App integration: the end of a Run", () => {
       leaderboardControl.setScores([{ name: "Ada", score: 1500 }]);
       await playRun();
 
-      await userEvent.type(screen.getByPlaceholderText("Name..."), "Ada");
+      await userEvent.type(screen.getByPlaceholderText("Your name"), "Ada");
       await userEvent.click(screen.getByRole("button", { name: /Save/i }));
       await waitFor(() =>
         expect(screen.getByText("Saved as Ada")).toBeInTheDocument(),
@@ -203,7 +208,7 @@ describe("App integration: the end of a Run", () => {
       expect(
         screen.getByRole("button", { name: "Today's Run" }),
       ).toBeInTheDocument();
-      expect(screen.queryByText("1500 points")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("run-score")).not.toBeInTheDocument();
     });
   });
 
@@ -343,11 +348,9 @@ describe("App integration: the end of a Run", () => {
         screen.getByRole("button", { name: "Today's Run" }),
       );
 
-      expect(screen.getByText("1410 points")).toBeInTheDocument();
-      expect(screen.getByText("10 of 10 named")).toBeInTheDocument();
-      expect(screen.getAllByRole("link", { name: /Spotify/i })).toHaveLength(
-        10,
-      );
+      expect(runScore()).toHaveTextContent(/^1410$/);
+      expect(screen.getByText(/\b10 of 10 named/)).toBeInTheDocument();
+      expect(summaryCovers()).toHaveLength(10);
       // The map is the Run's picture again, drawn from the stored turns.
       expect(mapTarget(answerAt(turnsWithSoleAnswers(1)[0]!))).toHaveAttribute(
         "data-run-outcome",
@@ -387,7 +390,7 @@ describe("App integration: the end of a Run", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Today's Run" }),
       );
-      await userEvent.type(screen.getByPlaceholderText("Name..."), "Ada");
+      await userEvent.type(screen.getByPlaceholderText("Your name"), "Ada");
       await userEvent.click(screen.getByRole("button", { name: /Save/i }));
       await waitFor(() =>
         expect(screen.getByText("Saved as Ada")).toBeInTheDocument(),
@@ -399,7 +402,7 @@ describe("App integration: the end of a Run", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Today's Run" }),
       );
-      expect(screen.queryByPlaceholderText("Name...")).toBeNull();
+      expect(screen.queryByPlaceholderText("Your name")).toBeNull();
       expect(screen.getByText("Saved to the leaderboard")).toBeInTheDocument();
       expect(leaderboardControl.submitScore).toHaveBeenCalledTimes(1);
     });

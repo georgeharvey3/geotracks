@@ -83,13 +83,31 @@ describe("BackdropMap", () => {
   // would fit the whole world in below the chrome. The ground under a page has
   // neither to make room for, so it covers.
   it("covers its box rather than fitting the world into a band", async () => {
+    // A square box: fitting would leave sea above and below the world;
+    // covering fills the height and lets the world run off both sides.
+    const measure = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1000, height: 1000 } as DOMRect);
     const { container } = render(<BackdropMap />);
     await screen.findByLabelText("France");
+    measure.mockRestore();
 
-    expect(container.querySelector("svg")).toHaveAttribute(
-      "preserveAspectRatio",
-      "xMidYMid slice",
-    );
+    const viewBox = container
+      .querySelector("svg")!
+      .getAttribute("viewBox")!
+      .split(" ")
+      .map(Number);
+    const [[left, top], [right, bottom]] = JSON.parse(
+      screen
+        .getByTestId("zoomable-group")
+        .getAttribute("data-translate-extent")!,
+    ) as [[number, number], [number, number]];
+
+    expect(viewBox[2]).toBeCloseTo(viewBox[3]!);
+    expect(left).toBeLessThan(0);
+    expect(right).toBeGreaterThan(viewBox[2]!);
+    expect(top).toBeCloseTo(0);
+    expect(bottom).toBeCloseTo(viewBox[3]!);
   });
 
   it("names no country on hover — nothing here is a target", async () => {

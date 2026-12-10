@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "../test-utils";
+import { act, cleanup, fireEvent, render, screen } from "../test-utils";
 import userEvent from "@testing-library/user-event";
 
 import App from "../App";
@@ -185,11 +185,28 @@ export async function playRun(plans: Record<number, TurnPlan> = {}) {
   await screen.findByLabelText(answerAt(0));
 }
 
-/** One Turn result row, found by the country it belongs to. */
-export const summaryRow = (turnNumber: number, country: string) =>
+/** One cover in the Run summary's strip, found by the country it belongs to. */
+export const summaryCover = (turnNumber: number, country: string) =>
   screen
-    .getByText(`${turnNumber}. ${country}`)
-    .closest("[data-turn-outcome]") as HTMLElement;
+    .getAllByText(`${turnNumber}. ${country}`)
+    .map((label) => label.closest("[data-turn-outcome]"))
+    .find((cover) => cover !== null) as HTMLElement;
+
+/** Every cover in the Run summary's strip, one per turn. */
+export const summaryCovers = () =>
+  Array.from(document.querySelectorAll<HTMLElement>("[data-turn-outcome]"));
+
+/** The Run summary's score, as shown at the end of the strip. */
+export const runScore = () => screen.getByTestId("run-score");
+
+/**
+ * One turn's details, opened from its cover. Opening a cover closes whichever
+ * was open, so this can be called for one turn after another.
+ */
+export const summaryRow = (turnNumber: number, country: string) => {
+  fireEvent.click(summaryCover(turnNumber, country));
+  return screen.getByTestId("turn-detail");
+};
 
 /**
  * Put the seams back as a fresh page would have them. Registered by each suite

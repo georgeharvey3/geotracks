@@ -25,6 +25,7 @@ import {
   polygonCodes,
   stragglerMarkers,
 } from "../../map/geography";
+import { mapViewport, projectionFor } from "../../map/viewport";
 import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
 
 // How far in the player may zoom. Generous, because the furniture is
@@ -32,19 +33,10 @@ import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
 // the country under a pile of hints.
 const MAX_ZOOM = 24;
 
-// The SVG viewBox, which the projection is sized to fill (`geoEqualEarth` at
-// scale 145 spans almost exactly this box).
-const MAP_WIDTH = 800;
-const MAP_HEIGHT = 400;
-
-// Panning is bounded to the world itself: d3-zoom measures its extent from the
-// viewBox, so clamping the translation to the same box means the viewport can
-// never leave the map. At zoom 1 that pins it outright; zoomed in, the player
-// can reach any edge but not drag the world off into empty sea and lose it.
-const WORLD_EXTENT: [[number, number], [number, number]] = [
-  [0, 0],
-  [MAP_WIDTH, MAP_HEIGHT],
-];
+// The viewBox, the projection and the pan bounds all follow the box the map is
+// drawn in: see `src/map/viewport.ts`. Panning is bounded to the world's own
+// projected edges, so a covering map pans along the axis it overflows on, every
+// coast can be brought on screen, and the land stops flush with the frame.
 
 // How far above the pointer the hover tooltip floats, in px.
 const TOOLTIP_LIFT = 12;
@@ -203,6 +195,37 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   const [armedCode, setArmedCode] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const frameBoxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  // Measured before paint, so the first frame on screen is already the right
+  // shape. Where there is nothing to measure (jsdom), the size stays 0 and the
+  // viewport falls back to the 800×400 box every map used to have.
+  useLayoutEffect(() => {
+    const box = frameBoxRef.current;
+    if (!box) return;
+    const measure = () => {
+      const { width, height } = box.getBoundingClientRect();
+      setSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  const viewport = useMemo(
+    () => mapViewport(size.width, size.height, covers),
+    [size.width, size.height, covers],
+  );
+  // One projection per viewport: the countries are projected once per change of
+  // shape, never per render.
+  const projection = useMemo(() => projectionFor(viewport), [viewport]);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -343,6 +366,7 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
           container, so the container's box stays the frame the pointer
           coordinates and the tooltip are both measured against. */}
       <Box
+        ref={frameBoxRef}
         sx={{
           position: "absolute",
           inset: 0,
@@ -354,19 +378,17 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
         }}
       >
         <ComposableMap
-          projection="geoEqualEarth"
-          projectionConfig={{ scale: 145 }}
-          width={MAP_WIDTH}
-          height={MAP_HEIGHT}
-          // Landscape covers the viewport, cropping the empty polar bands;
-          // portrait fits the world into the band the layout reserves for it.
-          preserveAspectRatio={covers ? "xMidYMid slice" : "xMidYMid meet"}
+          // The viewBox has the box's own shape, so nothing is cropped by CSS:
+          // what d3-zoom thinks is on screen is what is on screen.
+          projection={projection as never}
+          width={viewport.width}
+          height={viewport.height}
           style={{ width: "100%", height: "100%", display: "block" }}
         >
           <ZoomableGroup
             minZoom={1}
             maxZoom={MAX_ZOOM}
-            translateExtent={WORLD_EXTENT}
+            translateExtent={viewport.extent}
             onMove={handleMove}
           >
             <Countries>

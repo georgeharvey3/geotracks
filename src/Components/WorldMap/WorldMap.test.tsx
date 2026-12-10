@@ -10,6 +10,7 @@ import WorldMap from "./WorldMap";
 import getProximityColor from "../../helpers/getProximityColor";
 import { setHoverCapability } from "../../test/hoverCapability";
 import { zoomTo } from "../../test/zoomableGroupFake";
+import { mapViewport } from "../../map/viewport";
 import { Guess } from "../../types";
 
 vi.mock("react-simple-maps", async (importOriginal) => ({
@@ -232,17 +233,14 @@ describe("WorldMap", () => {
       expect(scaleOf(target("Monaco"))).toBe("scale(0.25)");
     });
 
-    it("bounds panning to the world, so the map can't be dragged off screen", () => {
+    it("bounds panning to the world's own edges", () => {
       renderMap();
 
-      // The map's own viewBox: d3-zoom measures its extent from the same box,
-      // so matching it means the viewport can never leave the world.
+      // The world's projected edges, not the viewBox: panning stops with the
+      // land flush against the frame, and never drags the world off screen.
       expect(screen.getByTestId("zoomable-group")).toHaveAttribute(
         "data-translate-extent",
-        JSON.stringify([
-          [0, 0],
-          [800, 400],
-        ]),
+        JSON.stringify(mapViewport(0, 0, false).extent),
       );
     });
 

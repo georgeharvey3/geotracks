@@ -79,9 +79,7 @@ describe("BackdropMap", () => {
     expect(backdrop).toHaveStyle({ pointerEvents: "none" });
   });
 
-  // The test environment reports a portrait viewport, where an app surface
-  // would fit the whole world in below the chrome. The ground under a page has
-  // neither to make room for, so it covers.
+  // Every map covers its box, in portrait too.
   it("covers its box rather than fitting the world into a band", async () => {
     // A square box: fitting would leave sea above and below the world;
     // covering fills the height and lets the world run off both sides.

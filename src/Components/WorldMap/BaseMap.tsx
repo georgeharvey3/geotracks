@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Box, useMediaQuery } from "@mui/material";
+import { Box } from "@mui/material";
 import {
   ComposableMap,
   Geography,
@@ -26,7 +26,7 @@ import {
   stragglerMarkers,
 } from "../../map/geography";
 import { mapViewport, panExtent, projectionFor } from "../../map/viewport";
-import { CHROME_CLEARANCE, LANDSCAPE_QUERY, safeArea } from "../../layout";
+import { CHROME_CLEARANCE, safeArea } from "../../layout";
 
 // How far in the player may zoom. Generous, because the furniture is
 // counter-scaled: zooming is how you separate a crowded archipelago and reach
@@ -119,15 +119,6 @@ interface BaseMapProps {
   armOnTouch: boolean;
   onCommit: (countryName: string) => void;
   /**
-   * Whether the map covers its box whatever the shape of it. The default is the
-   * app surfaces' rule — cover in landscape, and in portrait fit the whole world
-   * into the band the layout leaves below the chrome, because covering a tall
-   * box crops away most of the world's width. A map that is only the ground
-   * under a page, with nothing laid out beside it and no chrome to stay clear
-   * of, passes `true` and covers in both.
-   */
-  cover?: boolean;
-  /**
    * Whether the straggler point-markers are drawn. They exist so that every
    * *guessable* country has a target big enough to hit; a surface that picks
    * nothing has no targets, and the dots are then the only thing on it that
@@ -166,7 +157,7 @@ interface BaseMapProps {
    * `settle` is the way back: it starts at nothing and draws the night on.
    * `none` is a map that was never under anything.
    *
-   * It is a parameter and not a fact about the map, like `cover` and
+   * It is a parameter and not a fact about the map, like
    * `showStragglers`: this component still knows nothing about which surface is
    * calling it (ADR-0003).
    */
@@ -186,11 +177,6 @@ interface BaseMapProps {
  */
 const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   const hasHover = useHasHover();
-  const isLandscape = useMediaQuery(LANDSCAPE_QUERY);
-  // Covering crops the world; fitting shows all of it under the layout's
-  // chrome. Landscape covers because the crop it takes is only the empty polar
-  // bands, and a caller that owns the whole box covers whatever its shape.
-  const covers = props.cover === true || isLandscape;
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [armedCode, setArmedCode] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -220,8 +206,11 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   }, []);
 
   const viewport = useMemo(
-    () => mapViewport(size.width, size.height, covers),
-    [size.width, size.height, covers],
+    // Every map covers its box, in portrait too: fitting a tall box left a thin
+    // strip of world in a band of sea, and the sides covering crops away are
+    // reachable now that panning goes past the world's edges.
+    () => mapViewport(size.width, size.height, true),
+    [size.width, size.height],
   );
   // One projection per viewport: the countries are projected once per change of
   // shape, never per render.
@@ -372,11 +361,6 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
         sx={{
           position: "absolute",
           inset: 0,
-          // Portrait fits the whole world into what the chrome leaves. The
-          // covering case deliberately takes no inset at all: a ground should
-          // run under the notch, and cropping it there would put a cream band
-          // along the top of the phone.
-          top: covers ? 0 : safeArea("top", CHROME_CLEARANCE),
         }}
       >
         <ComposableMap

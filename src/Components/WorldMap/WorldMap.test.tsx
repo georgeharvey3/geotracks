@@ -235,7 +235,7 @@ describe("WorldMap", () => {
 
     it("bounds panning to the world, with half a screen of slack sideways", () => {
       renderMap();
-      const viewport = mapViewport(0, 0, false);
+      const viewport = mapViewport(0, 0, true);
       const extent = () =>
         screen
           .getByTestId("zoomable-group")

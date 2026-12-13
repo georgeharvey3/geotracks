@@ -17,7 +17,6 @@ export const DAILY_RUN_VERSION = 1;
 /** The round in flight, so a reload cannot buy back a fresh first attempt. */
 export interface DailyRunRound {
   guesses: Guess[];
-  geoHintsEnabled: boolean;
   finished: boolean;
   correct: boolean;
   roundPoints: number;
@@ -118,14 +117,15 @@ function parseTurn(value: unknown): TurnResult | null {
   if (!song) return null;
   if (!OUTCOMES.includes(value.outcome as TurnOutcome)) return null;
   if (!isCount(value.attempts) || !isCount(value.points)) return null;
-  if (typeof value.geoHintsUsed !== "boolean") return null;
+  // A record written before hints were always on also carries `geoHintsUsed`.
+  // It is ignored rather than refused: the points it explained are already in
+  // `points`, and refusing it would take the day's Run away from its player.
 
   return {
     song,
     outcome: value.outcome as TurnOutcome,
     attempts: value.attempts,
     points: value.points,
-    geoHintsUsed: value.geoHintsUsed,
   };
 }
 
@@ -135,11 +135,11 @@ function parseGuess(value: unknown): Guess | null {
   if (value.distance !== undefined && typeof value.distance !== "number") {
     return null;
   }
-  if (!isOptionalText(value.direction)) return null;
 
+  // An older record's guesses also carry a `direction`, and a centre-to-centre
+  // distance. The direction is dropped, and the distance kept as it was shown.
   const guess: Guess = { country: value.country, correct: value.correct };
   if (value.distance !== undefined) guess.distance = value.distance;
-  if (value.direction !== undefined) guess.direction = value.direction;
   return guess;
 }
 
@@ -154,8 +154,9 @@ function parseRound(value: unknown): DailyRunRound | null {
     guesses.push(guess);
   }
 
+  // `geoHintsEnabled`, on an older record, is ignored for the same reason as
+  // a turn's `geoHintsUsed`.
   if (
-    typeof value.geoHintsEnabled !== "boolean" ||
     typeof value.finished !== "boolean" ||
     typeof value.correct !== "boolean" ||
     !isCount(value.roundPoints)
@@ -165,7 +166,6 @@ function parseRound(value: unknown): DailyRunRound | null {
 
   return {
     guesses,
-    geoHintsEnabled: value.geoHintsEnabled,
     finished: value.finished,
     correct: value.correct,
     roundPoints: value.roundPoints,

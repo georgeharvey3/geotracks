@@ -14,8 +14,6 @@ const createDefaultProps = (
   songPlaying: false,
   onFormSubmit: vi.fn(),
   finished: false,
-  showGeoHints: false,
-  onCheck: vi.fn(),
   errorMessage: "",
   submitted: false,
   guesses: [] as Guess[],
@@ -132,24 +130,15 @@ describe("Game", () => {
     expect(screen.queryByText("Score")).not.toBeInTheDocument();
   });
 
-  it("says what GeoHints cost in competition mode", () => {
-    render(<Game {...createDefaultProps({ isCompetition: true })} />);
-    expect(screen.getByText("half points")).toBeInTheDocument();
-  });
-
-  it("says nothing about the cost in infinite mode, where there is none", () => {
-    render(<Game {...createDefaultProps({ isCompetition: false })} />);
-    expect(screen.queryByText("half points")).not.toBeInTheDocument();
-  });
-
-  it("renders the GeoHints switch", () => {
+  it("has no GeoHints switch: the distance always shows", () => {
     render(<Game {...createDefaultProps()} />);
-    expect(screen.getByText("GeoHints")).toBeInTheDocument();
+    expect(screen.queryByText("GeoHints")).not.toBeInTheDocument();
+    expect(screen.queryByText("half points")).not.toBeInTheDocument();
   });
 
   it("renders guesses when submitted", () => {
     const guesses: Guess[] = [
-      { country: "Spain", correct: false, distance: 500, direction: "NE" },
+      { country: "Spain", correct: false, distance: 500 },
     ];
     render(<Game {...createDefaultProps({ submitted: true, guesses })} />);
     expect(screen.getByText("Spain")).toBeInTheDocument();
@@ -157,7 +146,7 @@ describe("Game", () => {
 
   it("does not render guesses when not submitted", () => {
     const guesses: Guess[] = [
-      { country: "Spain", correct: false, distance: 500, direction: "NE" },
+      { country: "Spain", correct: false, distance: 500 },
     ];
     render(<Game {...createDefaultProps({ submitted: false, guesses })} />);
     expect(screen.queryByText("Spain")).not.toBeInTheDocument();

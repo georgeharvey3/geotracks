@@ -1,12 +1,11 @@
 import React from "react";
-import { Box, Button, Divider, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 
 import CountryInput from "../CountryInput/CountryInput";
 import Guesses from "../Guesses/Guesses";
 import PanelSurface from "../PanelSurface/PanelSurface";
 import PlayerControls from "../PlayerControls/PlayerControls";
-import Slider from "../Slider/Slider";
 import TrackReveal from "../TrackReveal/TrackReveal";
 
 import { Guess, Song } from "../../types";
@@ -22,8 +21,6 @@ interface ControlPanelProps {
   songPlaying: boolean;
   onFormSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   finished: boolean;
-  showGeoHints: boolean;
-  onCheck: (e: React.ChangeEvent<HTMLInputElement>) => void;
   errorMessage: string;
   submitted: boolean;
   guesses: Guess[];
@@ -92,23 +89,6 @@ const ControlPanel = (props: ControlPanelProps) => (
       </Typography>
     </Box>
 
-    {/* The hints toggle sits with the inputs, above the board: it governs the
-        next guess, and the board below it grows tall enough to scroll. */}
-    <Divider sx={{ mt: 1 }} />
-
-    {/* What hints cost rides alongside the toggle as a quiet aside. It was a
-        standing red warning underneath, which spent the screen's one loud
-        colour on a line that is true whether or not the player ever touches
-        the switch. */}
-    <Stack direction="row" alignItems="center" justifyContent="space-between">
-      <Slider checked={props.showGeoHints} onCheck={props.onCheck} />
-      {props.isCompetition && (
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          half points
-        </Typography>
-      )}
-    </Stack>
-
     {props.errorMessage && (
       <Typography color="error" variant="body2" sx={{ mt: 1 }}>
         {props.errorMessage}
@@ -116,11 +96,7 @@ const ControlPanel = (props: ControlPanelProps) => (
     )}
 
     {props.submitted && (
-      <Guesses
-        guesses={props.guesses}
-        showGeoHints={props.showGeoHints}
-        roundOver={props.finished}
-      />
+      <Guesses guesses={props.guesses} roundOver={props.finished} />
     )}
 
     {props.finished && (

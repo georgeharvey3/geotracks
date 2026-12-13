@@ -122,6 +122,27 @@ body {
   }
 }
 
+/* A missed answer's ring on the guessing map: it swells and fades, so a small
+   country is found at a glance. It starts and ends as a plain ring, so reduced
+   motion, which stops every animation on its last frame, leaves it standing. */
+@keyframes answer-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 0.1;
+    transform: scale(2);
+  }
+}
+
+.answer-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: answer-pulse 1.8s var(--ease-reveal) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,5 +1,4 @@
-import { Box, Chip, Link, Stack, Typography } from "@mui/material";
-import ExploreIcon from "@mui/icons-material/Explore";
+import { Box, Link, Stack, Typography } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
 import AlbumArt from "../AlbumArt/AlbumArt";
@@ -103,16 +102,6 @@ const TurnDetail = ({ result, turnNumber }: TurnDetailProps) => (
         sx={{ mt: 0.5 }}
       >
         <Typography variant="caption">{outcomeLabel(result)}</Typography>
-        {result.geoHintsUsed && (
-          // The only thing that explains a halved points figure.
-          <Chip
-            icon={<ExploreIcon />}
-            label="GeoHints"
-            size="small"
-            variant="outlined"
-            title="GeoHints were on for this turn — half points"
-          />
-        )}
         <Link
           href={result.song.link}
           target="_blank"

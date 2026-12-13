@@ -126,18 +126,21 @@ export const MAP_COLORS = {
 } as const;
 
 /**
- * The proximity heat scale's endpoints, as HSL components so the scale can be
- * interpolated across them. Amber to deep coral: on cream, a pale yellow near
- * end would vanish into the land, and the scale descends in lightness as well
- * as hue so it stays ordered for a player who can't separate the two by hue.
+ * The distance steps a wrong guess is filled with, nearest first: a shared
+ * border, then within 500, 1,500, 3,000 and 6,000 km, then further. Amber to
+ * deep coral. Six flat steps rather than a smooth blend, because a blend could
+ * not be read off the map — two guesses 1,000 km apart came out the same
+ * colour. The steps fall in lightness as well as hue, so the order holds for a
+ * player who cannot tell amber from red.
  */
-export const HEAT = {
-  near: { h: 45, s: 100, l: 48 },
-  far: { h: -12, s: 70, l: 45 }, // -12 === 348, kept signed so it interpolates
-} as const;
-
-/** Every wrong guess with hints off: one flat value, carrying no distance. */
-export const FLAT_WRONG = "#bb6c6f"; // oklch(62% 0.10 18)
+export const DISTANCE_STEPS = [
+  "#f5b700", // borders — oklch(81% 0.17 82)
+  "#f29200", // ≤ 500 km
+  "#e86a1c", // ≤ 1,500 km
+  "#dc4436", // ≤ 3,000 km
+  "#c42942", // ≤ 6,000 km — = accent3Deep
+  "#8f2a3d", // further
+] as const;
 
 /**
  * How much black lies over the map on the night ground.

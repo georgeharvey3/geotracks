@@ -89,19 +89,6 @@ export function turnsWithSoleAnswers(count: number): number[] {
     .slice(0, count);
 }
 
-const DIRECTION_TESTIDS = [
-  "NorthIcon",
-  "NorthEastIcon",
-  "EastIcon",
-  "SouthEastIcon",
-  "SouthIcon",
-  "SouthWestIcon",
-  "WestIcon",
-  "NorthWestIcon",
-];
-export const hasDirectionIcon = () =>
-  DIRECTION_TESTIDS.some((id) => screen.queryByTestId(id) !== null);
-
 export async function startInfinite() {
   await userEvent.click(screen.getByRole("button", { name: /Infinite Mode/i }));
 }
@@ -150,8 +137,6 @@ export interface TurnPlan {
   wrongGuesses?: number;
   /** Burn all five attempts without naming the answer. */
   miss?: boolean;
-  /** Turn geo-hints on for the turn, halving its points. */
-  hints?: boolean;
 }
 
 /**
@@ -162,8 +147,6 @@ export interface TurnPlan {
  * another turn's answer.
  */
 export async function playTurn(turn: number, plan: TurnPlan = {}) {
-  if (plan.hints) await userEvent.click(screen.getByLabelText("GeoHints"));
-
   const wrongCount = plan.miss ? 5 : (plan.wrongGuesses ?? 0);
   for (const wrong of countriesOutsideTheRun(wrongCount)) {
     await guessOnMap(wrong);

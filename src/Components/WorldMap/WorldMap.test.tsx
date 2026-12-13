@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import theme from "../../theme";
 import { countryFeatures } from "../../map/geography";
 import WorldMap from "./WorldMap";
-import getProximityColor from "../../helpers/getProximityColor";
+import { distanceStepFill } from "../../helpers/distanceStep";
 import { setHoverCapability } from "../../test/hoverCapability";
 import { zoomTo } from "../../test/zoomableGroupFake";
 import { mapViewport, panExtent } from "../../map/viewport";
@@ -24,15 +24,10 @@ const target = (name: string) => screen.getByLabelText(name);
 const stateOf = (name: string) => target(name).getAttribute("data-guess-state");
 const fillOf = (name: string) => target(name).getAttribute("fill");
 
-const wrong = (
-  country: string,
-  distance: number,
-  direction: string,
-): Guess => ({
+const wrong = (country: string, distance: number): Guess => ({
   country,
   correct: false,
   distance,
-  direction,
 });
 
 let onCommit: ReturnType<typeof vi.fn>;
@@ -41,7 +36,6 @@ function renderMap(props: Partial<React.ComponentProps<typeof WorldMap>> = {}) {
   return render(
     <WorldMap
       guesses={[]}
-      showGeoHints={false}
       answer="Brazil"
       finished={false}
       onCommit={onCommit}
@@ -127,8 +121,7 @@ describe("WorldMap", () => {
       await userEvent.click(target("France"));
       rerender(
         <WorldMap
-          guesses={[wrong("France", 8000, "SW")]}
-          showGeoHints={false}
+          guesses={[wrong("France", 8000)]}
           answer="Brazil"
           finished={true}
           onCommit={onCommit}
@@ -137,7 +130,6 @@ describe("WorldMap", () => {
       rerender(
         <WorldMap
           guesses={[]}
-          showGeoHints={false}
           answer="Peru"
           finished={false}
           onCommit={onCommit}
@@ -160,56 +152,38 @@ describe("WorldMap", () => {
     });
   });
 
-  describe("marking guesses with geo-hints on", () => {
-    const guesses = [wrong("France", 8000, "SW"), wrong("Peru", 2000, "E")];
+  describe("marking guesses", () => {
+    const guesses = [wrong("France", 8000), wrong("Peru", 1200)];
 
-    it("fills each wrong guess with proximity heat and labels the distance", () => {
-      renderMap({ guesses, showGeoHints: true });
+    it("fills each wrong guess with its distance step and labels the distance", () => {
+      renderMap({ guesses });
 
-      expect(fillOf("France")).toBe(getProximityColor(8000));
-      expect(fillOf("Peru")).toBe(getProximityColor(2000));
-      expect(screen.getByText("8000 km")).toBeInTheDocument();
-      expect(screen.getByText("2000 km")).toBeInTheDocument();
+      expect(fillOf("France")).toBe(distanceStepFill(8000));
+      expect(fillOf("Peru")).toBe(distanceStepFill(1200));
+      expect(fillOf("France")).not.toBe(fillOf("Peru"));
+      expect(screen.getByText("8,000 km")).toBeInTheDocument();
+      expect(screen.getByText("1,200 km")).toBeInTheDocument();
     });
 
-    it("points an arrow along the direction to the answer", () => {
-      renderMap({ guesses, showGeoHints: true });
+    it("says borders for a guess that shares a border with the answer", () => {
+      renderMap({ guesses: [wrong("Colombia", 0)] });
 
-      expect(screen.getByTestId("map-hint-arrow-FR")).toHaveAttribute(
-        "transform",
-        expect.stringContaining("rotate(225)"),
-      );
-      expect(screen.getByTestId("map-hint-arrow-PE")).toHaveAttribute(
-        "transform",
-        expect.stringContaining("rotate(90)"),
-      );
+      expect(screen.getByText("borders")).toBeInTheDocument();
+    });
+
+    it("points no arrow anywhere", () => {
+      const { container } = renderMap({ guesses });
+
+      expect(
+        container.querySelector("[data-testid^='map-hint-arrow']"),
+      ).toBeNull();
     });
 
     it("keeps every guess of the round marked", () => {
-      renderMap({ guesses, showGeoHints: true });
+      renderMap({ guesses });
 
       expect(stateOf("France")).toBe("wrong");
       expect(stateOf("Peru")).toBe("wrong");
-    });
-  });
-
-  describe("marking guesses with geo-hints off", () => {
-    const guesses = [wrong("France", 8000, "SW"), wrong("Peru", 2000, "E")];
-
-    it("marks wrong guesses without leaking how close they were", () => {
-      renderMap({ guesses, showGeoHints: false });
-
-      expect(stateOf("France")).toBe("wrong");
-      expect(stateOf("Peru")).toBe("wrong");
-      // The same flat fill however far apart the two guesses were.
-      expect(fillOf("France")).toBe(fillOf("Peru"));
-    });
-
-    it("shows no distance label and no direction arrow", () => {
-      renderMap({ guesses, showGeoHints: false });
-
-      expect(screen.queryByText(/km/)).not.toBeInTheDocument();
-      expect(screen.queryByTestId("map-hint-arrow-FR")).not.toBeInTheDocument();
     });
   });
 
@@ -219,17 +193,17 @@ describe("WorldMap", () => {
     const scaleOf = (element: Element) =>
       element.parentElement?.getAttribute("transform");
 
-    it("keeps hint arrows and point-markers the same size on screen", () => {
-      renderMap({ guesses: [wrong("France", 8000, "SW")], showGeoHints: true });
+    it("keeps distance chips and point-markers the same size on screen", () => {
+      renderMap({ guesses: [wrong("France", 8000)] });
 
-      expect(scaleOf(screen.getByTestId("map-hint-arrow-FR"))).toBe("scale(1)");
+      const chip = () =>
+        screen.getByTestId("map-distance-FR").getAttribute("transform");
+      expect(chip()).toBe("scale(1)");
       expect(scaleOf(target("Monaco"))).toBe("scale(1)");
 
       zoomTo(4);
 
-      expect(scaleOf(screen.getByTestId("map-hint-arrow-FR"))).toBe(
-        "scale(0.25)",
-      );
+      expect(chip()).toBe("scale(0.25)");
       expect(scaleOf(target("Monaco"))).toBe("scale(0.25)");
     });
 
@@ -272,14 +246,24 @@ describe("WorldMap", () => {
     });
 
     it("highlights the answer when the attempts run out", () => {
-      renderMap({ guesses: [wrong("France", 8000, "SW")], finished: true });
+      renderMap({ guesses: [wrong("France", 8000)], finished: true });
 
       expect(stateOf("Brazil")).toBe("answer");
       expect(stateOf("France")).toBe("wrong");
+      expect(screen.getByTestId("map-answer-pulse")).toBeInTheDocument();
+    });
+
+    it("draws no pulse when the player named the answer", () => {
+      renderMap({
+        guesses: [{ country: "Brazil", correct: true }],
+        finished: true,
+      });
+
+      expect(screen.queryByTestId("map-answer-pulse")).not.toBeInTheDocument();
     });
 
     it("stops accepting guesses once the round has finished", async () => {
-      renderMap({ guesses: [wrong("France", 8000, "SW")], finished: true });
+      renderMap({ guesses: [wrong("France", 8000)], finished: true });
 
       await userEvent.click(target("Australia"));
 
@@ -287,7 +271,7 @@ describe("WorldMap", () => {
     });
 
     it("stops previewing countries once the round has finished", () => {
-      renderMap({ guesses: [wrong("France", 8000, "SW")], finished: true });
+      renderMap({ guesses: [wrong("France", 8000)], finished: true });
 
       fireEvent.mouseEnter(target("Australia"));
 
@@ -322,7 +306,6 @@ describe("WorldMap", () => {
       <ThemeProvider theme={theme}>
         <WorldMap
           guesses={[]}
-          showGeoHints={false}
           answer="Brazil"
           finished={false}
           onCommit={vi.fn()}

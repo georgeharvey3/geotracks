@@ -71,16 +71,18 @@ export interface TurnResult {
   outcome: TurnOutcome;
   /** Guesses used on this turn: 1–5. */
   attempts: number;
-  /** Points the turn contributed, already halved if geo-hints were on. */
+  /** Points the turn contributed. */
   points: number;
-  geoHintsUsed: boolean;
 }
 
 export interface Guess {
   country: string;
   correct: boolean;
+  /**
+   * A wrong guess's distance from the answer, border to border, in km; 0 when
+   * the two countries share a border. Absent on a correct guess.
+   */
   distance?: number;
-  direction?: string;
 }
 
 export interface ScoreEntry {
@@ -93,8 +95,6 @@ export interface ScoreEntry {
   // records migrated from the legacy name-keyed shape).
   createdAt?: number;
 }
-
-export type Direction = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 
 export interface GameModes {
   infinite: string;

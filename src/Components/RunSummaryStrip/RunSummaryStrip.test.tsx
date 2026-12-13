@@ -15,7 +15,6 @@ function turn(overrides: Partial<TurnResult> = {}): TurnResult {
     outcome: "named-first",
     attempts: 1,
     points: 150,
-    geoHintsUsed: false,
     ...overrides,
   };
 }

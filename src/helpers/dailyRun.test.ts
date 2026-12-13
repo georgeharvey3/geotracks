@@ -21,7 +21,6 @@ const turn: TurnResult = {
   outcome: "named-first",
   attempts: 1,
   points: 150,
-  geoHintsUsed: false,
 };
 
 const record: DailyRunRecord = {
@@ -34,10 +33,7 @@ const record: DailyRunRecord = {
   scoreSubmitted: false,
   turns: [turn],
   round: {
-    guesses: [
-      { country: "Chad", correct: false, distance: 2100, direction: "W" },
-    ],
-    geoHintsEnabled: true,
+    guesses: [{ country: "Chad", correct: false, distance: 2100 }],
     finished: false,
     correct: false,
     roundPoints: 0,
@@ -154,6 +150,23 @@ describe("serializeDailyRun / parseDailyRun", () => {
         }),
       ),
     ).toBeNull();
+  });
+
+  it("reads a record written while GeoHints were a switch, without its hint fields", () => {
+    const older = {
+      ...record,
+      turns: [{ ...turn, points: 75, geoHintsUsed: true }],
+      round: {
+        ...record.round,
+        geoHintsEnabled: true,
+        guesses: [
+          { country: "Chad", correct: false, distance: 2100, direction: "W" },
+        ],
+      },
+    };
+    const parsed = parseDailyRun(JSON.stringify(older))!;
+    expect(parsed.turns[0]).toEqual({ ...turn, points: 75 });
+    expect(parsed.round).toEqual(record.round);
   });
 
   it("drops fields it does not know, rather than letting them into game state", () => {

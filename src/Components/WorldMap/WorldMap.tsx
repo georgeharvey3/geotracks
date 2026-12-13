@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Marker } from "react-simple-maps";
 
 import BaseMap from "./BaseMap";
-import getProximityColor from "../../helpers/getProximityColor";
+import { distanceStepFill, formatDistance } from "../../helpers/distanceStep";
 import { MAP_FILLS } from "../../map/fills";
 import {
   Coordinates,
@@ -10,54 +10,32 @@ import {
   countryCoordinates,
   countryNameByCode,
 } from "../../map/geography";
-import { COLORS, FLAT_WRONG } from "../../tokens";
+import { MONO } from "../../theme";
+import { COLORS } from "../../tokens";
 import { Guess } from "../../types";
 
-// The guessing surface's own markings. `wrong` is the hints-off marking: a flat
-// desaturated red, well clear of the saturated proximity-heat scale, carrying no
-// distance at all.
-const GUESS_FILLS = {
-  wrong: FLAT_WRONG,
-  correct: COLORS.mintDeep,
-  answer: COLORS.accent,
-} as const;
-
-// Sizes of the hint furniture in screen units at zoom 1; the base map hands back
+// Sizes of the distance chip in screen units at zoom 1; the base map hands back
 // the 1/zoom counter-scale that keeps them there.
-const HINT_LABEL_SIZE = 10;
-const HINT_LABEL_OFFSET = 20;
-
-// SVG rotation is clockwise from up, which is exactly how compass bearings run,
-// so the octant the geo-hint reports doubles as the arrow's angle. The arrow
-// shows the same direction the text readout does — never a finer bearing.
-const DIRECTION_ANGLES: Record<string, number> = {
-  N: 0,
-  NE: 45,
-  E: 90,
-  SE: 135,
-  S: 180,
-  SW: 225,
-  W: 270,
-  NW: 315,
-};
-
-// An arrow pointing north from the origin, rotated per guess.
-const ARROW_PATH = "M0,-11 L5,-3 L2,-3 L2,6 L-2,6 L-2,-3 L-5,-3 Z";
+const CHIP_HEIGHT = 16;
+const CHIP_FONT_SIZE = 9;
+// Wide enough for one mono character at CHIP_FONT_SIZE.
+const CHIP_CHAR_WIDTH = 5.6;
+// Room on the left of the text for the swatch, and padding on the right.
+const CHIP_PADDING = 22;
+const SWATCH_RADIUS = 3.5;
 
 type GuessState = "correct" | "wrong" | "answer";
 
-/** A wrong guess re-presented on the map: where it was, and where the answer is. */
-type HintMark = {
+/** A wrong guess re-presented on the map: where it was, and how far it was. */
+type DistanceMark = {
   code: string;
   coordinates: Coordinates;
   distanceKm: number;
-  angle: number;
 };
 
 interface WorldMapProps {
   /** Every guess of the round, whoever committed it — map or text box. */
   guesses: Guess[];
-  showGeoHints: boolean;
   /** The correct country for this round, revealed once `finished`. */
   answer: string;
   finished: boolean;
@@ -69,6 +47,10 @@ interface WorldMapProps {
  * whichever input committed it, and reveals the answer when the round ends.
  * Everything about how a country is picked comes from <BaseMap>; this supplies
  * only what a pick means here (ADR-0003).
+ *
+ * A wrong guess is filled with its distance step and carries a chip with the
+ * distance itself — border to border, and "borders" when the two touch
+ * (ADR-0011). Both always show: there is no switch to turn them off.
  */
 const WorldMap = (props: WorldMapProps) => {
   const guessByCode = useMemo(() => {
@@ -94,19 +76,17 @@ const WorldMap = (props: WorldMapProps) => {
     if (code === undefined) return MAP_FILLS.inertLand;
 
     switch (stateFor(code)) {
+      // The answer takes mint whether the player named it or not: the nearest
+      // distance step is amber, and a pear answer would read as one more guess.
       case "correct":
-        return GUESS_FILLS.correct;
-      case "wrong": {
-        // With hints off every wrong guess gets the same flat red, however near
-        // or far it was: the map says "wrong", but may never convey proximity
-        // the player opted out of.
-        const distance = guessByCode.get(code)?.distance;
-        return props.showGeoHints && distance !== undefined
-          ? getProximityColor(distance)
-          : GUESS_FILLS.wrong;
-      }
       case "answer":
-        return GUESS_FILLS.answer;
+        return COLORS.mintDeep;
+      case "wrong": {
+        const distance = guessByCode.get(code)?.distance;
+        return distance === undefined
+          ? MAP_FILLS.land
+          : distanceStepFill(distance);
+      }
       default:
         // The round is over: nothing left to preview, so nothing highlights.
         if (previewed && !props.finished) return MAP_FILLS.highlight;
@@ -114,18 +94,18 @@ const WorldMap = (props: WorldMapProps) => {
     }
   };
 
-  const hintMarks: HintMark[] = props.showGeoHints
-    ? [...guessByCode].flatMap(([code, guess]) => {
-        const coordinates = countryCoordinates(code);
-        const angle =
-          guess.direction === undefined
-            ? undefined
-            : DIRECTION_ANGLES[guess.direction];
-        if (guess.correct || !coordinates) return [];
-        if (guess.distance === undefined || angle === undefined) return [];
-        return [{ code, coordinates, distanceKm: guess.distance, angle }];
-      })
-    : [];
+  const distanceMarks: DistanceMark[] = [...guessByCode].flatMap(
+    ([code, guess]) => {
+      const coordinates = countryCoordinates(code);
+      if (guess.correct || !coordinates || guess.distance === undefined) {
+        return [];
+      }
+      return [{ code, coordinates, distanceKm: guess.distance }];
+    },
+  );
+
+  const answerCoordinates =
+    revealAnswer && answerCode ? countryCoordinates(answerCode) : undefined;
 
   return (
     <BaseMap
@@ -141,44 +121,80 @@ const WorldMap = (props: WorldMapProps) => {
       // A guess is irreversible, so on touch it costs a tap to arm first.
       armOnTouch
       onCommit={props.onCommit}
-      // Every guess and the reveal carry an outline: on cream land the warm end
-      // of the proximity scale is barely 1.3:1 against the land underneath it.
+      // Every guess and the reveal carry an outline: on cream land the nearest
+      // distance step is barely 1.3:1 against the land underneath it.
       marked={(code) => stateFor(code) !== undefined}
       countryAttributes={(code) => ({ "data-guess-state": stateFor(code) })}
-      overlay={(fixed) =>
-        hintMarks.map(({ code, coordinates, distanceKm, angle }) => (
-          <Marker key={`hint-${code}`} coordinates={coordinates}>
-            {/* Fixed on-screen size: a hint that grew with the zoom would
-                blanket the countries the player zoomed in to reach. */}
-            <g transform={`scale(${fixed})`} pointerEvents="none">
-              {/* Ink on a cream halo, rather than the other way round: the
-                  furniture has to stay legible over land, sea and every fill
-                  on the proximity scale alike. */}
-              <path
-                data-testid={`map-hint-arrow-${code}`}
-                d={ARROW_PATH}
-                transform={`rotate(${angle})`}
-                fill={COLORS.ink}
-                stroke={COLORS.paper}
-                strokeWidth={1.5}
-                paintOrder="stroke"
-              />
-              <text
-                y={HINT_LABEL_OFFSET}
-                textAnchor="middle"
-                fontSize={HINT_LABEL_SIZE}
-                fontWeight={600}
-                fill={COLORS.ink}
-                stroke={COLORS.paper}
-                strokeWidth={3}
-                paintOrder="stroke"
+      overlay={(fixed) => (
+        <>
+          {distanceMarks.map(({ code, coordinates, distanceKm }) => {
+            const text = formatDistance(distanceKm);
+            const width = text.length * CHIP_CHAR_WIDTH + CHIP_PADDING;
+            return (
+              <Marker key={`distance-${code}`} coordinates={coordinates}>
+                {/* Fixed on-screen size: a chip that grew with the zoom would
+                    blanket the countries the player zoomed in to reach. */}
+                <g
+                  data-testid={`map-distance-${code}`}
+                  transform={`scale(${fixed})`}
+                  pointerEvents="none"
+                >
+                  <rect
+                    x={-width / 2}
+                    y={-CHIP_HEIGHT / 2}
+                    width={width}
+                    height={CHIP_HEIGHT}
+                    rx={CHIP_HEIGHT / 2}
+                    fill={COLORS.paper}
+                    stroke={COLORS.ink}
+                    strokeWidth={1}
+                  />
+                  {/* The step's swatch, so a chip that covers its own small
+                      country still says how near it was. */}
+                  <circle
+                    cx={-width / 2 + 8}
+                    r={SWATCH_RADIUS}
+                    fill={distanceStepFill(distanceKm)}
+                    stroke={COLORS.ink}
+                    strokeWidth={0.75}
+                  />
+                  <text
+                    x={5}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={CHIP_FONT_SIZE}
+                    fontWeight={600}
+                    fontFamily={MONO}
+                    fill={COLORS.ink}
+                  >
+                    {text}
+                  </text>
+                </g>
+              </Marker>
+            );
+          })}
+
+          {answerCoordinates && (
+            <Marker coordinates={answerCoordinates}>
+              {/* A missed answer pulses, so a small one is found at a glance.
+                  Reduced motion stops the animation in place (index.css). */}
+              <g
+                data-testid="map-answer-pulse"
+                transform={`scale(${fixed})`}
+                pointerEvents="none"
               >
-                {`${distanceKm.toFixed()} km`}
-              </text>
-            </g>
-          </Marker>
-        ))
-      }
+                <circle
+                  className="answer-pulse"
+                  r={10}
+                  fill="none"
+                  stroke={COLORS.ink}
+                  strokeWidth={2}
+                />
+              </g>
+            </Marker>
+          )}
+        </>
+      )}
     />
   );
 };

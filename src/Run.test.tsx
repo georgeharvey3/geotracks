@@ -98,20 +98,19 @@ describe("App integration: the end of a Run", () => {
 
     it("shows the outcome, the attempts it took and the points earned", async () => {
       await playRun({
-        0: { hints: true },
+        0: { wrongGuesses: 1 },
         1: { wrongGuesses: 2 },
         2: { miss: true },
       });
 
-      // 75 + 60 + 0 + seven clean turns.
-      expect(runScore()).toHaveTextContent(/^1185$/);
+      // 80 + 60 + 0 + seven clean turns.
+      expect(runScore()).toHaveTextContent(/^1190$/);
       expect(screen.getByText(/\b9 of 10 named/)).toBeInTheDocument();
 
-      const hinted = summaryRow(1, answerAt(0));
-      expect(hinted).toHaveTextContent("Named first guess");
-      expect(hinted).toHaveTextContent("75 pts");
-      // The only thing that explains the halved figure.
-      expect(hinted).toHaveTextContent("GeoHints");
+      const second = summaryRow(1, answerAt(0));
+      expect(second).toHaveTextContent("Named on guess 2");
+      expect(second).toHaveTextContent("80 pts");
+      expect(second).not.toHaveTextContent("GeoHints");
 
       const later = summaryRow(2, answerAt(1));
       expect(later).toHaveTextContent("Named on guess 3");
@@ -126,7 +125,7 @@ describe("App integration: the end of a Run", () => {
         summaryCovers().filter(
           (cover) => cover.dataset.turnOutcome === "named-first",
         ),
-      ).toHaveLength(8);
+      ).toHaveLength(7);
     });
 
     it("marks the answer countries on the map, and takes no guesses", async () => {

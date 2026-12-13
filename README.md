@@ -20,11 +20,11 @@ Points are awarded by how few guesses you needed:
 | ------------- | --- | --- | --- | --- | --- |
 | Points        | 150 | 80  | 60  | 40  | 20  |
 
-You get up to 5 guesses per round. Enabling **geo hints** for a round halves the points earned that round. A perfect competition run (10 first-guess correct answers, no hints) scores the maximum of **1500**.
+You get up to 5 guesses per round. A perfect competition run (10 first-guess correct answers) scores the maximum of **1500**.
 
-## Geo Hints
+## Distance
 
-When enabled, each incorrect guess shows the distance (km) and compass direction (N/NE/E/SE/S/SW/W/NW) from your guess toward the correct country. Distances use the Haversine formula (`src/helpers/getDistance.ts`) and bearings use a standard great-circle bearing calculation (`src/helpers/getBearing.ts`), both driven by coordinates in `src/countries.json`.
+Each incorrect guess shows how far its border is from the border of the correct country. A guess that touches the correct country shows "borders". On the map, the guessed country takes one of six colours, from amber (borders) to deep coral (more than 6,000 km). The distance always shows and costs no points. It comes from the map's own country outlines (`src/map/borderDistance.ts`). See ADR-0011.
 
 ## Keyboard Shortcuts
 

@@ -26,7 +26,6 @@ function stateWith(overrides: Partial<GameState> = {}): GameState {
     song: FRANCE_SONG,
     guesses: [],
     score: 0,
-    geoHintsEnabled: false,
     ...overrides,
   };
 }
@@ -58,16 +57,8 @@ describe("gameReducer", () => {
       },
     );
 
-    it("halves points when geo-hints are enabled (first guess -> 75)", () => {
-      const next = gameReducer(stateWith({ geoHintsEnabled: true }), {
-        type: "SUBMIT_GUESS",
-        countryAnswer: "France",
-      });
-      expect(next.score).toBe(75);
-    });
-
     it("reaches the canonical 1500 max on a perfect competition run", () => {
-      // 10 turns, each a first-guess correct with no geo-hints = 10 * 150.
+      // 10 turns, each a first-guess correct = 10 * 150.
       let state = stateWith({ turnIndex: 0 });
       for (let turn = 0; turn < NUM_COMPETITION_TURNS; turn += 1) {
         // NEXT_SONG picks a real song from the pool, so re-pin France each turn.
@@ -90,7 +81,7 @@ describe("gameReducer", () => {
       expect(next.correct).toBe(true);
     });
 
-    it("records distance and direction on an incorrect guess", () => {
+    it("records the border-to-border distance on an incorrect guess", () => {
       const next = gameReducer(stateWith(), {
         type: "SUBMIT_GUESS",
         countryAnswer: "Japan",
@@ -99,7 +90,27 @@ describe("gameReducer", () => {
       expect(next.finished).toBe(false);
       expect(next.guesses).toHaveLength(1);
       expect(next.guesses[0]!.distance).toBeGreaterThan(0);
-      expect(next.guesses[0]!.direction).toBeTruthy();
+      expect(next.guesses[0]).not.toHaveProperty("direction");
+    });
+
+    it("records a distance of 0 for a guess that shares a border with the answer", () => {
+      const next = gameReducer(stateWith(), {
+        type: "SUBMIT_GUESS",
+        countryAnswer: "Spain",
+      });
+      expect(next.guesses[0]!.distance).toBe(0);
+    });
+
+    it("gives full points with the distance always shown (no hint penalty)", () => {
+      let state = gameReducer(stateWith(), {
+        type: "SUBMIT_GUESS",
+        countryAnswer: "Spain",
+      });
+      state = gameReducer(state, {
+        type: "SUBMIT_GUESS",
+        countryAnswer: "France",
+      });
+      expect(state.score).toBe(80);
     });
 
     it("rejects an unrecognised country without submitting", () => {
@@ -188,29 +199,7 @@ describe("gameReducer", () => {
     });
   });
 
-  describe("geo-hints and name", () => {
-    it("enabling geo-hints sets both the visible and scoring flags", () => {
-      const next = gameReducer(stateWith(), {
-        type: "TOGGLE_GEO_HINTS",
-        checked: true,
-      });
-      expect(next.showGeoHints).toBe(true);
-      expect(next.geoHintsEnabled).toBe(true);
-    });
-
-    it("disabling geo-hints only hides them (penalty persists)", () => {
-      const enabled = gameReducer(stateWith(), {
-        type: "TOGGLE_GEO_HINTS",
-        checked: true,
-      });
-      const disabled = gameReducer(enabled, {
-        type: "TOGGLE_GEO_HINTS",
-        checked: false,
-      });
-      expect(disabled.showGeoHints).toBe(false);
-      expect(disabled.geoHintsEnabled).toBe(true);
-    });
-
+  describe("name", () => {
     it("caps the name input at 10 characters", () => {
       const ok = gameReducer(stateWith(), {
         type: "SET_NAME",
@@ -350,14 +339,8 @@ describe("gameReducer", () => {
   describe("Run summary", () => {
     // A Turn result is snapshotted when the turn is retired, so drive each turn
     // the way the game does: guess, then NEXT_SONG.
-    function playTurn(
-      state: GameState,
-      guesses: string[],
-      geoHints = false,
-    ): GameState {
-      let next = geoHints
-        ? gameReducer(state, { type: "TOGGLE_GEO_HINTS", checked: true })
-        : state;
+    function playTurn(state: GameState, guesses: string[]): GameState {
+      let next = state;
       for (const country of guesses) {
         next = gameReducer(next, {
           type: "SUBMIT_GUESS",
@@ -374,7 +357,6 @@ describe("gameReducer", () => {
         outcome: "named-first",
         attempts: 1,
         points: 150,
-        geoHintsUsed: false,
       });
       expect(next.turns[0]!.song.link).toBe(FRANCE_SONG.link);
     });
@@ -400,14 +382,6 @@ describe("gameReducer", () => {
         outcome: "missed",
         attempts: 5,
         points: 0,
-      });
-    });
-
-    it("marks a turn played with geo-hints on, and halves its points", () => {
-      const next = playTurn(stateWith(), ["France"], true);
-      expect(next.turns[0]).toMatchObject({
-        geoHintsUsed: true,
-        points: 75,
       });
     });
 
@@ -541,7 +515,6 @@ describe("gameReducer", () => {
             outcome: "missed",
             attempts: 5,
             points: 0,
-            geoHintsUsed: false,
           },
         ],
         scoreSubmitted: true,
@@ -593,10 +566,8 @@ describe("gameReducer", () => {
                 country: "Spain",
                 correct: false,
                 distance: 900,
-                direction: "N",
               },
             ],
-            geoHintsEnabled: true,
             finished: false,
             correct: false,
             roundPoints: 0,
@@ -632,7 +603,6 @@ describe("gameReducer", () => {
               { country: "Spain", correct: false },
               { country: "Italy", correct: false },
             ],
-            geoHintsEnabled: true,
             finished: false,
             correct: false,
             roundPoints: 0,
@@ -642,15 +612,13 @@ describe("gameReducer", () => {
 
       expect(next.guesses).toHaveLength(2);
       expect(next.submitted).toBe(true);
-      expect(next.geoHintsEnabled).toBe(true);
-      expect(next.showGeoHints).toBe(true);
 
       // And the next attempt is priced as the third, not the first.
       const named = gameReducer(next, {
         type: "SUBMIT_GUESS",
         countryAnswer: next.song.country,
       });
-      expect(named.score).toBe(30);
+      expect(named.score).toBe(60);
     });
 
     it("RESUME_RUN restores a round that had already ended, answer revealed", () => {
@@ -671,7 +639,6 @@ describe("gameReducer", () => {
               country: "Spain",
               correct: false,
             })),
-            geoHintsEnabled: false,
             finished: true,
             correct: false,
             roundPoints: 0,
@@ -701,7 +668,6 @@ describe("gameReducer", () => {
           turns: [],
           round: {
             guesses: [],
-            geoHintsEnabled: false,
             finished: false,
             correct: false,
             roundPoints: 0,
@@ -720,7 +686,6 @@ describe("gameReducer", () => {
         outcome: "named-first" as const,
         attempts: 1,
         points: 150,
-        geoHintsUsed: false,
       };
       const next = gameReducer(createInitialState(), {
         type: "SHOW_RUN_SUMMARY",
@@ -735,7 +700,6 @@ describe("gameReducer", () => {
           turns: Array.from({ length: NUM_COMPETITION_TURNS }, () => turn),
           round: {
             guesses: [],
-            geoHintsEnabled: false,
             finished: true,
             correct: true,
             roundPoints: 150,
@@ -764,7 +728,6 @@ describe("gameReducer", () => {
           turns: [],
           round: {
             guesses: [],
-            geoHintsEnabled: false,
             finished: true,
             correct: true,
             roundPoints: 0,
@@ -793,7 +756,6 @@ describe("gameReducer", () => {
         score: 230,
         dailySongIndex: 3,
         guesses: [{ country: "Spain", correct: false }],
-        geoHintsEnabled: true,
       });
       const record = dailyRunRecordFrom(state, DAY)!;
 
@@ -807,7 +769,6 @@ describe("gameReducer", () => {
         scoreSubmitted: false,
       });
       expect(record.round.guesses).toHaveLength(1);
-      expect(record.round.geoHintsEnabled).toBe(true);
     });
 
     // The status is the Run's own turn count, not the screen: the record has to

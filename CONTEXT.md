@@ -32,7 +32,7 @@ One of the two scored ways to play the game: Competition (a fixed number of turn
 ### Guessing
 
 **Guess**:
-A single named-country answer a player commits for the current song. Carries whether it was correct and, when geo-hints are on, the distance and compass direction to the correct country.
+A single named-country answer a player commits for the current song. Carries whether it was correct and, when it was not, its Distance to the answer.
 
 **Attempt**:
 One of the (up to five) guesses a player may commit for a song before the round ends. Score decreases with each attempt used.
@@ -41,8 +41,9 @@ One of the (up to five) guesses a player may commit for a song before the round 
 The one correct country for the current song.
 _Avoid_: Solution.
 
-**Geo-hint**:
-Feedback shown after an incorrect guess: how far (km) and in which compass direction the answer lies from the guessed country. Enabling it halves that round's score.
+**Distance**:
+How far an incorrect guess's border is from the answer's border, in km, and "borders" (0) when the two touch. Shown after every incorrect guess, with no switch and no cost to the score (ADR-0011).
+_Avoid_: Geo-hint, GeoHints — the switch that once showed it, with a compass direction, for half points.
 
 ### The end of a Competition
 
@@ -59,7 +60,7 @@ The day's ten seeded Songs, the same for everyone who plays that calendar day, a
 _Avoid_: The daily set, today's playlist, the seed (the seed is what produces them).
 
 **Turn result**:
-What a Run keeps about one finished turn: the Song as it was heard, the Turn outcome, how many attempts it took, the points it contributed, and whether geo-hints were on. The turn's individual Guesses are _not_ kept — how the player got there stops mattering once the turn is over.
+What a Run keeps about one finished turn: the Song as it was heard, the Turn outcome, how many attempts it took, and the points it contributed. The turn's individual Guesses are _not_ kept — how the player got there stops mattering once the turn is over.
 
 **Turn outcome**:
 How a turn ended, in three states: the answer named on the first attempt, named on a later attempt, or missed. The one distinction both the Run summary's rows and its Map marking are drawn in.
@@ -97,11 +98,12 @@ A small clickable dot placed at a country's centroid, used for a _straggler_ —
 **Straggler**:
 A country with no comfortably clickable polygon at the chosen map resolution (mostly micro-states and tiny island nations). Represented on the Map by a point-marker instead of a polygon.
 
-**Proximity heat**:
-The colour scale applied to a wrongly-guessed country on the Map — yellow = geographically close to the answer, deepening through orange to red as it gets further — accompanied by a directional arrow (along the bearing to the answer) and a km label. The map counterpart of the text geo-hint; shows the same information, never more.
+**Distance step**:
+One of the six fills a wrongly-guessed country takes on the Map, by its Distance: borders, then within 500, 1,500, 3,000 and 6,000 km, then further — amber through to deep coral. Steps, not a smooth scale, so two guesses can be told apart at a glance.
+_Avoid_: Proximity heat (the smooth scale the steps replaced).
 
 **Wrong fill**:
-The persistent marking left on a country once it has been guessed and found incorrect (a guessing-surface marking; the Map itself carries no such state). With geo-hints **on** it is proximity heat + arrow + km; with geo-hints **off** it is a single flat desaturated red — the same for every wrong guess, with no arrow or distance — so the Map marks the country as tried without leaking proximity the player opted out of. Persists across all attempts of the round, so the Map accumulates the player's guess history.
+The persistent marking left on a country once it has been guessed and found incorrect (a guessing-surface marking; the Map itself carries no such state): its Distance step, plus a chip carrying the Distance. Persists across all attempts of the round, so the Map accumulates the player's guess history.
 
 ### Explore
 

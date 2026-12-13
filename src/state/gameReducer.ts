@@ -1,6 +1,6 @@
 import countriesJSON from "../countries.json";
 import getDistance from "../helpers/getDistance";
-import getBearing from "../helpers/getBearing";
+import { borderDistanceKm } from "../map/borderDistance";
 import getDailySongs from "../helpers/getDailySongs";
 import {
   DAILY_RUN_VERSION,
@@ -38,7 +38,7 @@ export const SCORE_VALUES: Record<number, number> = {
 export const NUM_COMPETITION_TURNS = 10;
 
 // Canonical maximum competition score: a perfect run is a first-guess correct
-// answer with no geo-hints on every turn (SCORE_VALUES[1] * NUM_COMPETITION_TURNS).
+// answer on every turn (SCORE_VALUES[1] * NUM_COMPETITION_TURNS).
 // This is the upper bound the leaderboard `.validate` rule enforces (issue #7).
 export const MAX_COMPETITION_SCORE = SCORE_VALUES[1]! * NUM_COMPETITION_TURNS;
 
@@ -77,8 +77,6 @@ export interface GameState {
   finished: boolean;
   correct: boolean;
   errorMessage: string;
-  showGeoHints: boolean;
-  geoHintsEnabled: boolean;
   questionIndex: number;
   turnIndex: number;
   score: number;
@@ -133,7 +131,6 @@ export type GameAction =
   // the country the player asked about, the menu dispatches it without one.
   | { type: "SHOW_SUGGEST"; countryCode?: string }
   | { type: "SUBMIT_GUESS"; countryAnswer: string }
-  | { type: "TOGGLE_GEO_HINTS"; checked: boolean }
   | { type: "NEXT_SONG" }
   | { type: "RESET_TO_MENU" }
   | { type: "SET_NAME"; value: string }
@@ -232,8 +229,6 @@ export function createInitialState(
     finished: false,
     correct: false,
     errorMessage: "",
-    showGeoHints: false,
-    geoHintsEnabled: false,
     questionIndex: 0,
     turnIndex: 0,
     score: 0,
@@ -263,8 +258,6 @@ const roundReset = {
 // accumulates, back to nothing.
 const runReset = {
   ...roundReset,
-  geoHintsEnabled: false,
-  showGeoHints: false,
   questionIndex: 0,
   turnIndex: 0,
   score: 0,
@@ -332,12 +325,6 @@ function resumedRun(state: GameState, record: DailyRunRecord): GameState {
     // the embed still refuses it the swap simply happens again.
     unplayableLinks: [],
     albumUnplayable: false,
-    geoHintsEnabled: round.geoHintsEnabled,
-    // Only the scoring flag is stored, because only it is owed to the Run. The
-    // switch comes back on with it: the round has already been charged for the
-    // hints, so showing them is the generous reading of a record that cannot
-    // say whether the player had since hidden them.
-    showGeoHints: round.geoHintsEnabled,
     errorMessage:
       round.finished && !round.correct ? `Answer was: ${song.country}` : "",
   };
@@ -387,7 +374,6 @@ export function dailyRunRecordFrom(
     turns: state.turns,
     round: {
       guesses: state.guesses,
-      geoHintsEnabled: state.geoHintsEnabled,
       finished: state.finished,
       correct: state.correct,
       roundPoints: state.roundPoints,
@@ -411,7 +397,6 @@ function turnResultFrom(state: GameState): TurnResult {
     outcome,
     attempts: state.guesses.length,
     points: state.roundPoints,
-    geoHintsUsed: state.geoHintsEnabled,
   };
 }
 
@@ -519,10 +504,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       if (countryAnswer.toLowerCase() === state.song.country.toLowerCase()) {
-        // Correct: award the base points for this attempt number, halved when
-        // geo-hints were enabled for the round (matches the documented design).
-        const basePoints = SCORE_VALUES[state.guesses.length + 1] ?? 0;
-        const scoreDelta = state.geoHintsEnabled ? basePoints / 2 : basePoints;
+        // Correct: award the points for this attempt number.
+        const scoreDelta = SCORE_VALUES[state.guesses.length + 1] ?? 0;
 
         return {
           ...state,
@@ -541,27 +524,28 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
-      // Incorrect: record the guess with distance/direction to the answer.
+      // Incorrect: record how far the guess's border is from the answer's.
+      // Every wrong guess carries it — the hint is always on.
       const correctCountry = countriesJSON.find(
         (country) => country.name === state.song.country,
       )!;
 
-      const distance = getDistance(
-        parseFloat(guessedCountry.lat),
-        parseFloat(guessedCountry.lon),
-        parseFloat(correctCountry.lat),
-        parseFloat(correctCountry.lon),
-      );
-      const direction = getBearing(
-        parseFloat(guessedCountry.lat),
-        parseFloat(guessedCountry.lon),
-        parseFloat(correctCountry.lat),
-        parseFloat(correctCountry.lon),
-      );
+      const distance =
+        borderDistanceKm(guessedCountry.code, correctCountry.code) ??
+        // Only for a country with no geography at all; centre to centre is
+        // still a distance, where nothing would leave a gap in the board.
+        Math.round(
+          getDistance(
+            parseFloat(guessedCountry.lat),
+            parseFloat(guessedCountry.lon),
+            parseFloat(correctCountry.lat),
+            parseFloat(correctCountry.lon),
+          ),
+        );
 
       const guesses = [
         ...state.guesses,
-        { country: countryAnswer, correct: false, distance, direction },
+        { country: countryAnswer, correct: false, distance },
       ];
 
       // Out of attempts after 5 wrong guesses: reveal the answer.
@@ -575,13 +559,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         finished: outOfGuesses,
       };
     }
-
-    case "TOGGLE_GEO_HINTS":
-      // Checking enables hints for scoring; unchecking only hides them (the
-      // score penalty stays applied for the round, matching prior behaviour).
-      return action.checked
-        ? { ...state, showGeoHints: true, geoHintsEnabled: true }
-        : { ...state, showGeoHints: false };
 
     case "NEXT_SONG": {
       if (!state.finished) {
@@ -611,8 +588,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           song: picked.song,
           albums: picked.albums,
           dailySongIndex: picked.dailySongIndex,
-          geoHintsEnabled: false,
-          showGeoHints: false,
           turnIndex: state.turnIndex + 1,
           // The retired turn joins the Run's record. Only Competition keeps one:
           // Infinite never ends, so nothing would ever read it.

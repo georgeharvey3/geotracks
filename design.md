@@ -136,16 +136,26 @@ land but 1.0:1 on sea, so it divides neighbours without ringing every island in
 a halo.
 
 **Every mark on the map carries an ink outline.** This is load-bearing, not
-decoration: on cream land the warm end of the proximity scale is 1.3:1 and mint
+decoration: on cream land the nearest distance step is 1.3:1 and mint
 is 2.0:1, so a fill on its own cannot be what makes a mark visible. The outline
 does that job and the fill is left to carry the meaning. `BaseMap` takes a
 `marked` predicate for it, which — like `fillFor` — says nothing about _what_ is
 marked, so the base stays state-agnostic (ADR-0003).
 
-**The proximity scale runs amber → deep coral** and descends in _lightness_ as
-well as hue (`HEAT` in `src/tokens.ts`). Hue alone would order the scale only
-for players who can separate red from amber, and on cream a pale near end would
-vanish into the land. Endpoints: `hsl(45, 100%, 48%)` → `hsl(348, 70%, 45%)`.
+**A wrong guess is filled by its distance step**: six flat fills from amber
+(shares a border) to deep coral (past 6,000 km), descending in _lightness_ as
+well as hue (`DISTANCE_STEPS` in `src/tokens.ts`). Hue alone would order them
+only for players who can separate red from amber, and on cream a pale near end
+would vanish into the land. Steps rather than a smooth scale, because a blend
+could not be read off the map: two guesses 1,000 km apart came out the same
+colour. Each also carries a **distance chip** — paper, ink-outlined, the figure
+in mono beside a swatch of its step — held at a fixed screen size. There are no
+direction arrows (ADR-0011).
+
+**The answer is mint on the guessing map**, whether the player named it or not:
+the nearest step is amber, and a pear answer beside it would read as one more
+guess. A missed answer also takes an ink ring that swells and fades, so a small
+country is found at a glance; reduced motion leaves the ring standing still.
 
 **Turn outcomes** are mint / pear / coral-deep (`OUTCOME_FILLS`), which is the
 old green/amber/red run translated into the palette one for one.

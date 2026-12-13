@@ -19,8 +19,6 @@ interface GameProps {
   songPlaying: boolean;
   onFormSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   finished: boolean;
-  showGeoHints: boolean;
-  onCheck: (e: React.ChangeEvent<HTMLInputElement>) => void;
   errorMessage: string;
   submitted: boolean;
   guesses: Guess[];
@@ -62,7 +60,6 @@ const Game = (props: GameProps) => {
       >
         <WorldMap
           guesses={props.guesses}
-          showGeoHints={props.showGeoHints}
           answer={props.song.country}
           finished={props.finished}
           onCommit={props.onMapCommit}
@@ -87,8 +84,6 @@ const Game = (props: GameProps) => {
         songPlaying={props.songPlaying}
         onFormSubmit={props.onFormSubmit}
         finished={props.finished}
-        showGeoHints={props.showGeoHints}
-        onCheck={props.onCheck}
         errorMessage={props.errorMessage}
         submitted={props.submitted}
         guesses={props.guesses}

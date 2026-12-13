@@ -5,36 +5,13 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import NorthIcon from "@mui/icons-material/North";
-import NorthEastIcon from "@mui/icons-material/NorthEast";
-import EastIcon from "@mui/icons-material/East";
-import SouthEastIcon from "@mui/icons-material/SouthEast";
-import SouthIcon from "@mui/icons-material/South";
-import SouthWestIcon from "@mui/icons-material/SouthWest";
-import WestIcon from "@mui/icons-material/West";
-import NorthWestIcon from "@mui/icons-material/NorthWest";
 
+import { distanceStepFill, formatDistance } from "../../helpers/distanceStep";
+import { MONO } from "../../theme";
 import { COLORS } from "../../tokens";
-import { Guess, Direction } from "../../types";
+import { Guess } from "../../types";
 
-const directionIconMap: Record<Direction, React.ReactElement> = {
-  N: <NorthIcon fontSize="small" />,
-  NE: <NorthEastIcon fontSize="small" />,
-  E: <EastIcon fontSize="small" />,
-  SE: <SouthEastIcon fontSize="small" />,
-  S: <SouthIcon fontSize="small" />,
-  SW: <SouthWestIcon fontSize="small" />,
-  W: <WestIcon fontSize="small" />,
-  NW: <NorthWestIcon fontSize="small" />,
-};
-
-const GuessRow = ({
-  guess,
-  showGeoHints,
-}: {
-  guess: Guess;
-  showGeoHints: boolean;
-}) => (
+const GuessRow = ({ guess }: { guess: Guess }) => (
   <Box
     sx={{
       display: "flex",
@@ -62,26 +39,28 @@ const GuessRow = ({
         <CheckCircleIcon sx={{ color: "success.main", fontSize: 20 }} />
       ) : (
         <>
-          {showGeoHints && (
-            <>
-              <Chip
-                label={`${guess.distance!.toFixed()} km`}
-                size="small"
-                variant="outlined"
-                sx={{ fontSize: "0.75rem", height: 24 }}
-              />
-              <Box
-                sx={{
-                  // Ink, not pear: the arrow is a glyph on cream, and the
-                  // accents are fills here.
-                  color: "text.primary",
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                {directionIconMap[guess.direction as Direction]}
-              </Box>
-            </>
+          {guess.distance !== undefined && (
+            <Chip
+              // The same swatch the guess's country is filled with on the map,
+              // so a row and its country read as one thing.
+              icon={
+                <Box
+                  component="span"
+                  data-testid="distance-swatch"
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: "50%",
+                    bgcolor: distanceStepFill(guess.distance),
+                    border: `1px solid ${COLORS.ink}`,
+                  }}
+                />
+              }
+              label={formatDistance(guess.distance)}
+              size="small"
+              variant="outlined"
+              sx={{ fontSize: "0.75rem", height: 24, fontFamily: MONO }}
+            />
           )}
           <CancelIcon sx={{ color: "error.main", fontSize: 20 }} />
         </>
@@ -92,7 +71,6 @@ const GuessRow = ({
 
 interface GuessesProps {
   guesses: Guess[];
-  showGeoHints: boolean;
   /**
    * The round is over. The reveal and the Next Song button need the room more
    * than the history does, so the board folds itself back up.
@@ -124,7 +102,7 @@ const Guesses = (props: GuessesProps) => {
   return (
     <Stack spacing={0.5} sx={{ mt: 1.5, mx: "auto" }}>
       {shown.map((guess, index) => (
-        <GuessRow key={index} guess={guess} showGeoHints={props.showGeoHints} />
+        <GuessRow key={index} guess={guess} />
       ))}
 
       {hiddenCount > 0 && (

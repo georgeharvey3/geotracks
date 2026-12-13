@@ -24,6 +24,14 @@ describe("bestPerName", () => {
     expect(best).toEqual([{ name: "groge", score: 920 }]);
   });
 
+  it("collapses white space before, after and inside a name", () => {
+    const best = bestPerName([
+      { name: "  Big   Sam ", score: 700 },
+      { name: "big sam", score: 400 },
+    ]);
+    expect(best).toEqual([{ name: "Big Sam", score: 700 }]);
+  });
+
   it("keeps the earlier record on a tie", () => {
     const best = bestPerName([
       { name: "Sam", score: 900, createdAt: 2 },

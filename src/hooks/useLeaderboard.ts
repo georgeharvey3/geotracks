@@ -8,16 +8,21 @@ import {
   ref,
   serverTimestamp,
 } from "firebase/database";
+import { bestPerName } from "../helpers/bestPerName";
 import { ScoreEntry } from "../types";
 import { db, ensureAnonymousAuth } from "../firebase";
 
-// Highest scores shown on the leaderboard. Reads are bounded to this many
-// records server-side (`limitToLast`), so the client never downloads the full
-// history.
+// Highest scores shown on the leaderboard: one per name.
 const MAX_LEADERBOARD_ENTRIES = 20;
 
+// Records read to find them. Reads stay bounded server-side (`limitToLast`),
+// so the client never downloads the full history, but they read more than are
+// shown: one player's many records would otherwise fill the read and push
+// other players off the board.
+const MAX_RECORDS_READ = 200;
+
 export interface Leaderboard {
-  // Scores sorted high-to-low.
+  // Each name's best score, sorted high-to-low.
   scores: ScoreEntry[];
   // Append one score record. Resolves when the write lands; rejects if it
   // doesn't, so the caller can say so and let the player try again.
@@ -40,7 +45,7 @@ export default function useLeaderboard(): Leaderboard {
     const scoresQuery = query(
       ref(db, "scores"),
       orderByChild("score"),
-      limitToLast(MAX_LEADERBOARD_ENTRIES),
+      limitToLast(MAX_RECORDS_READ),
     );
 
     const unsubscribe = onValue(scoresQuery, (snapshot) => {
@@ -55,8 +60,7 @@ export default function useLeaderboard(): Leaderboard {
         });
       });
       // RTDB returns `orderByChild` results ascending; present high-to-low.
-      entries.sort((a, b) => b.score - a.score);
-      setScores(entries);
+      setScores(bestPerName(entries).slice(0, MAX_LEADERBOARD_ENTRIES));
     });
 
     return () => unsubscribe();

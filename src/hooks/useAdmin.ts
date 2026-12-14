@@ -214,7 +214,7 @@ export default function useAdmin(): Admin {
       options: AcceptOptions,
     ): Promise<AcceptOutcome> => {
       // The Library joins by country **name**; a Suggestion stores the alpha-2
-      // code, because "is this string one of 246 names?" is not something an
+      // code, because "is this string one of 245 names?" is not something an
       // RTDB rule can ask. A code with no country is unacceptable rather than
       // wrong — there is nothing to write against it.
       const country = countryNameByCode(suggestion.countryCode);

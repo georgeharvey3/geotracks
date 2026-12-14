@@ -42,7 +42,7 @@ describe("useLeaderboard", () => {
     ensureAnonymousAuth.mockResolvedValue(undefined);
   });
 
-  it("reads scores ordered by score and bounded to 20, exposed high-to-low", async () => {
+  it("reads scores ordered by score and bounded to 200, exposed high-to-low", async () => {
     dbMocks.onValue.mockImplementation(
       (
         _query: unknown,
@@ -63,7 +63,7 @@ describe("useLeaderboard", () => {
     await waitFor(() => expect(result.current.scores).toHaveLength(2));
 
     expect(dbMocks.orderByChild).toHaveBeenCalledWith("score");
-    expect(dbMocks.limitToLast).toHaveBeenCalledWith(20);
+    expect(dbMocks.limitToLast).toHaveBeenCalledWith(200);
     // Sorted high-to-low, keyed by push ID.
     expect(result.current.scores[0]).toEqual({
       id: "-b",
@@ -72,6 +72,40 @@ describe("useLeaderboard", () => {
       createdAt: 2,
     });
     expect(result.current.scores[1]!.id).toBe("-a");
+  });
+
+  it("shows each name once, at its best score, and at most 20 names", async () => {
+    const records: [
+      string,
+      { name: string; score: number; createdAt: number },
+    ][] = Array.from({ length: 25 }, (_, i) => [
+      `-n${i}`,
+      { name: `Player${i}`, score: 100 + i, createdAt: i },
+    ]);
+    records.push(["-g1", { name: "Groge", score: 980, createdAt: 30 }]);
+    records.push(["-g2", { name: "groge ", score: 530, createdAt: 31 }]);
+    dbMocks.onValue.mockImplementation(
+      (
+        _query: unknown,
+        cb: (snap: ReturnType<typeof makeSnapshot>) => void,
+      ) => {
+        cb(makeSnapshot(records));
+        return () => {};
+      },
+    );
+
+    const { result } = renderHook(() => useLeaderboard());
+
+    await waitFor(() => expect(result.current.scores).toHaveLength(20));
+    expect(result.current.scores[0]).toMatchObject({
+      name: "Groge",
+      score: 980,
+    });
+    expect(
+      result.current.scores.filter(
+        (s) => s.name.trim().toLowerCase() === "groge",
+      ),
+    ).toHaveLength(1);
   });
 
   it("subscribes to public reads without requiring anonymous auth", () => {

@@ -59,9 +59,6 @@ const BackdropMap = () => {
         // land a hundredth of a stop apart anyway — all it would add here is
         // patchiness in a picture that means nothing.
         fillFor={() => MAP_FILLS.land}
-        // The ground under a page, so it covers in portrait too: there is no
-        // tray to leave the world room beside, and no chrome to sit below.
-        cover
         showStragglers={false}
         // The map at rest in the dark — arrived at, on the way back from a map
         // surface, by the night being drawn over the world the player was just

@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "../../test-utils";
 import BackdropMap from "./BackdropMap";
 import { MAP_FILLS } from "../../map/fills";
 import { stragglerMarkers } from "../../map/geography";
+import { mapViewport, panExtent } from "../../map/viewport";
 import { NIGHT_VEIL_OPACITY } from "../../tokens";
 
 // d3-zoom cannot run in jsdom; the rest of the map is the real library.
@@ -79,17 +80,28 @@ describe("BackdropMap", () => {
     expect(backdrop).toHaveStyle({ pointerEvents: "none" });
   });
 
-  // The test environment reports a portrait viewport, where an app surface
-  // would fit the whole world in below the chrome. The ground under a page has
-  // neither to make room for, so it covers.
+  // Every map covers its box, in portrait too.
   it("covers its box rather than fitting the world into a band", async () => {
+    // A square box: fitting would leave sea above and below the world;
+    // covering fills the height and lets the world run off both sides.
+    const measure = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1000, height: 1000 } as DOMRect);
     const { container } = render(<BackdropMap />);
     await screen.findByLabelText("France");
+    measure.mockRestore();
 
-    expect(container.querySelector("svg")).toHaveAttribute(
-      "preserveAspectRatio",
-      "xMidYMid slice",
-    );
+    const viewBox = container
+      .querySelector("svg")!
+      .getAttribute("viewBox")!
+      .split(" ")
+      .map(Number);
+    expect(viewBox[2]).toBeCloseTo(viewBox[3]!);
+    expect(
+      screen
+        .getByTestId("zoomable-group")
+        .getAttribute("data-translate-extent"),
+    ).toBe(JSON.stringify(panExtent(mapViewport(1000, 1000, true), 1)));
   });
 
   it("names no country on hover — nothing here is a target", async () => {

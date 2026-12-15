@@ -1,4 +1,4 @@
-import { render, screen } from "../../test-utils";
+import { fireEvent, render, screen } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 import RunSummaryStrip from "./RunSummaryStrip";
 import { TurnResult } from "../../types";
@@ -141,5 +141,46 @@ describe("RunSummaryStrip", () => {
     );
     expect(screen.getByText(/Try again/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+  });
+
+  describe("when the covers overflow the strip", () => {
+    // jsdom lays nothing out, so the strip is given the sizes a phone has: ten
+    // covers in a strip with room for two beside the score.
+    const sized = (scrollLeft: number) => {
+      const strip = screen.getByTestId("run-strip");
+      Object.defineProperties(strip, {
+        scrollWidth: { configurable: true, value: 1150 },
+        clientWidth: { configurable: true, value: 380 },
+        scrollLeft: { configurable: true, writable: true, value: scrollLeft },
+      });
+      strip.scrollBy = vi.fn();
+      fireEvent.scroll(strip);
+      return strip;
+    };
+
+    it("offers a button that scrolls to more turns", async () => {
+      render(<RunSummaryStrip {...defaultProps} />);
+      const strip = sized(0);
+
+      await userEvent.click(screen.getByRole("button", { name: "More turns" }));
+      expect(strip.scrollBy).toHaveBeenCalledWith(
+        expect.objectContaining({ left: expect.any(Number) }),
+      );
+    });
+
+    it("drops the button once the last cover is in view", () => {
+      render(<RunSummaryStrip {...defaultProps} />);
+      sized(770);
+      expect(
+        screen.queryByRole("button", { name: "More turns" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("offers no scrolling when every cover fits", () => {
+    render(<RunSummaryStrip {...defaultProps} />);
+    expect(
+      screen.queryByRole("button", { name: "More turns" }),
+    ).not.toBeInTheDocument();
   });
 });

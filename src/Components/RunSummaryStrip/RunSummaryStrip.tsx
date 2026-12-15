@@ -1,6 +1,15 @@
-import React from "react";
-import { Box, Button, Stack, TextField, Typography } from "@mui/material";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  Box,
+  Button,
+  IconButton,
+  Stack,
+  TextField,
+  Typography,
+  alpha,
+} from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 
 import AlbumArt from "../AlbumArt/AlbumArt";
@@ -8,9 +17,21 @@ import { OUTCOME_FILLS } from "../../map/fills";
 import { NUM_COMPETITION_TURNS } from "../../state/gameReducer";
 import { MONO } from "../../theme";
 import { TurnResult } from "../../types";
+import type { Theme } from "@mui/material/styles";
 
 const COVER_SIZE = 76;
 const SCORE_TILE_WIDTH = 210;
+// How far the covers fade out where more of them are scrolled out of sight.
+const FADE_WIDTH = 40;
+
+// The covers fade into whichever edge has more of them past it: on a phone
+// only two fit beside the score, and a clean cut at a cover's edge reads as
+// the end of the Run.
+const fadeTo = (direction: "left" | "right") => (theme: Theme) =>
+  `linear-gradient(to ${direction}, ${alpha(
+    theme.palette.background.paper,
+    0,
+  )}, ${theme.palette.background.paper})`;
 
 interface RunSummaryStripProps {
   score: number;
@@ -48,8 +69,51 @@ const RunSummaryStrip = (props: RunSummaryStripProps) => {
     (result) => result.outcome !== "missed",
   ).length;
 
+  // Which ends of the covers are scrolled out of sight. Both false until
+  // measured, and always false where nothing overflows.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState({ before: false, after: false });
+
+  const measure = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const { scrollLeft, scrollWidth, clientWidth } = scroller;
+    const before = scrollLeft > 1;
+    const after = scrollLeft + clientWidth < scrollWidth - 1;
+    setHidden((current) =>
+      current.before === before && current.after === after
+        ? current
+        : { before, after },
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+    const scroller = scrollerRef.current;
+    if (!scroller || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [measure, props.turns.length]);
+
+  // One screenful of covers: the width the score tile leaves them.
+  const showMore = () => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    scroller.scrollBy({
+      left: Math.max(
+        COVER_SIZE,
+        scroller.clientWidth - SCORE_TILE_WIDTH - FADE_WIDTH,
+      ),
+      behavior: "smooth",
+    });
+  };
+
   return (
     <Box
+      ref={scrollerRef}
+      onScroll={measure}
+      data-testid="run-strip"
       sx={{
         display: "flex",
         maxWidth: "100%",
@@ -64,6 +128,31 @@ const RunSummaryStrip = (props: RunSummaryStripProps) => {
         boxShadow: "0 16px 34px -20px rgba(18, 23, 27, 0.45)",
       }}
     >
+      {/* Pinned to the left edge with no width of its own, so it takes no room
+          from the covers and stays put as they scroll under it. */}
+      <Box
+        aria-hidden
+        sx={{
+          position: "sticky",
+          left: 0,
+          zIndex: 1,
+          width: 0,
+          flexShrink: 0,
+          pointerEvents: "none",
+        }}
+      >
+        <Box
+          sx={{
+            position: "absolute",
+            inset: "0 auto 0 0",
+            width: FADE_WIDTH,
+            background: fadeTo("left"),
+            opacity: hidden.before ? 1 : 0,
+            transition: "opacity 160ms",
+          }}
+        />
+      </Box>
+
       <Stack direction="row" spacing={1} sx={{ p: 1, flexShrink: 0 }}>
         {props.turns.map((result, index) => (
           <Box
@@ -129,6 +218,7 @@ const RunSummaryStrip = (props: RunSummaryStripProps) => {
         sx={{
           position: "sticky",
           right: 0,
+          zIndex: 2,
           flexShrink: 0,
           width: SCORE_TILE_WIDTH,
           p: 1.5,
@@ -142,6 +232,40 @@ const RunSummaryStrip = (props: RunSummaryStripProps) => {
           borderColor: "divider",
         }}
       >
+        {hidden.after && (
+          <Box
+            sx={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              right: "100%",
+              width: FADE_WIDTH,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              pr: 0.5,
+              background: fadeTo("right"),
+              pointerEvents: "none",
+            }}
+          >
+            <IconButton
+              aria-label="More turns"
+              onClick={showMore}
+              size="small"
+              sx={{
+                pointerEvents: "auto",
+                bgcolor: "background.paper",
+                color: "text.primary",
+                border: "1.5px solid",
+                borderColor: "text.primary",
+                "&:hover": { bgcolor: "background.paper" },
+              }}
+            >
+              <ChevronRightIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        )}
+
         <Box>
           <Typography
             data-testid="run-score"

@@ -26,6 +26,7 @@ import {
   stragglerMarkers,
 } from "../../map/geography";
 import { mapViewport, panExtent, projectionFor } from "../../map/viewport";
+import { allowZoomGesture } from "../../map/zoomFilter";
 import { CHROME_CLEARANCE, safeArea } from "../../layout";
 
 // How far in the player may zoom. Generous, because the furniture is
@@ -375,6 +376,10 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
             maxZoom={MAX_ZOOM}
             translateExtent={extent}
             onMove={handleMove}
+            // No double-tap zoom: on touch it swallowed the tap that chooses
+            // an armed country. The library types this as taking an element;
+            // d3-zoom hands it the event.
+            filterZoomEvent={allowZoomGesture as never}
           >
             <Countries>
               {(geographies) =>

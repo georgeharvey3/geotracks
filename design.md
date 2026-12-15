@@ -47,8 +47,11 @@ CSS. One resolved value in all three keeps a single red on screen.
   the page. A readout the player never acts on may take a corner of the map on
   its own plaque — the panel's treatment (opaque, ink-outlined, 20px) but
   click-through — as Competition's standings do; controls stay in the panel.
-- **Run summary (content page over an app surface)** — the Workbench shell with
-  the panel scrolling its Turn result rows.
+- **Run summary (content page over an app surface)** — the map, with a strip of
+  the Run's album covers along its bottom edge instead of a corner panel. The
+  strip ends in the score tile: the score on top of the name box. A picked
+  cover opens its details on a card above the strip. The strip and the card
+  take the panel's treatment (opaque, ink-outlined, 20px).
 
 **Installed to a home screen, the family reaches one element further up: the
 status bar.** There is no browser chrome between it and the page, so the OS
@@ -133,16 +136,26 @@ land but 1.0:1 on sea, so it divides neighbours without ringing every island in
 a halo.
 
 **Every mark on the map carries an ink outline.** This is load-bearing, not
-decoration: on cream land the warm end of the proximity scale is 1.3:1 and mint
+decoration: on cream land the nearest distance step is 1.3:1 and mint
 is 2.0:1, so a fill on its own cannot be what makes a mark visible. The outline
 does that job and the fill is left to carry the meaning. `BaseMap` takes a
 `marked` predicate for it, which — like `fillFor` — says nothing about _what_ is
 marked, so the base stays state-agnostic (ADR-0003).
 
-**The proximity scale runs amber → deep coral** and descends in _lightness_ as
-well as hue (`HEAT` in `src/tokens.ts`). Hue alone would order the scale only
-for players who can separate red from amber, and on cream a pale near end would
-vanish into the land. Endpoints: `hsl(45, 100%, 48%)` → `hsl(348, 70%, 45%)`.
+**A wrong guess is filled by its distance step**: six flat fills from amber
+(shares a border) to deep coral (past 6,000 km), descending in _lightness_ as
+well as hue (`DISTANCE_STEPS` in `src/tokens.ts`). Hue alone would order them
+only for players who can separate red from amber, and on cream a pale near end
+would vanish into the land. Steps rather than a smooth scale, because a blend
+could not be read off the map: two guesses 1,000 km apart came out the same
+colour. Each also carries a **distance chip** — paper, ink-outlined, the figure
+in mono beside a swatch of its step — held at a fixed screen size. There are no
+direction arrows (ADR-0011).
+
+**The answer is mint on the guessing map**, whether the player named it or not:
+the nearest step is amber, and a pear answer beside it would read as one more
+guess. A missed answer also takes an ink ring that swells and fades, so a small
+country is found at a glance; reduced motion leaves the ring standing still.
 
 **Turn outcomes** are mint / pear / coral-deep (`OUTCOME_FILLS`), which is the
 old green/amber/red run translated into the palette one for one.

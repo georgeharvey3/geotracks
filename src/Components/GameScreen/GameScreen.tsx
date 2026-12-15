@@ -67,10 +67,6 @@ const GameScreen = () => {
     }
   };
 
-  const onCheck = (e: React.ChangeEvent<HTMLInputElement>) => {
-    dispatch({ type: "TOGGLE_GEO_HINTS", checked: e.target.checked });
-  };
-
   // oEmbed metadata is handed to the reducer rather than merged for display, so
   // the Song the player heard is the one the Run summary can later snapshot. The
   // link travels with it: the reducer drops metadata that has outlived its Song.
@@ -92,8 +88,6 @@ const GameScreen = () => {
       songPlaying={player.songPlaying}
       onFormSubmit={onFormSubmit}
       finished={state.finished}
-      showGeoHints={state.showGeoHints}
-      onCheck={onCheck}
       errorMessage={state.errorMessage}
       submitted={state.submitted}
       guesses={state.guesses}

@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Box } from "@mui/material";
 
 import RunSummaryMap from "../RunSummaryMap/RunSummaryMap";
-import RunSummaryPanel from "../RunSummaryPanel/RunSummaryPanel";
+import RunSummaryStrip from "../RunSummaryStrip/RunSummaryStrip";
+import TurnDetail from "../TurnDetail/TurnDetail";
 import useHasHover from "../../hooks/useHasHover";
+import { LANDSCAPE_MEDIA, safeArea } from "../../layout";
 import { TurnResult } from "../../types";
 
 interface RunSummaryProps {
@@ -19,21 +21,27 @@ interface RunSummaryProps {
 }
 
 /**
- * The Run summary screen, laid out exactly as the game and Explore screens are:
- * in landscape the map covers the viewport and the panel floats over a corner of
- * it; in portrait they stack, the panel a tray that scrolls its rows within its
- * own cap. No player mounts here — the rows identify each Song and hand off to
- * Spotify, and Explore is where the music is actually listened to.
+ * The Run summary screen: the map, and along the bottom of it a strip of the
+ * Run's ten album covers ending in the score. Picking a cover opens that turn's
+ * details above the strip and lights its country.
  *
- * The row-to-map link lives here because it belongs to neither half alone: it is
- * pointer-only, since on touch there is no hover to give and the country printed
- * in each row carries the job instead.
+ * In landscape the strip floats over the bottom of a map that covers the
+ * viewport; in portrait it sits under the map in the flow, so the world fits in
+ * the band above it. The details card overlays the map in both, rather than
+ * pushing it, so opening one never reshapes the world underneath.
+ *
+ * No player mounts here — a cover identifies its Song and hands off to Spotify,
+ * and Explore is where music is actually listened to.
  */
 const RunSummary = (props: RunSummaryProps) => {
   const hasHover = useHasHover();
-  const [highlightedCountry, setHighlightedCountry] = useState<string | null>(
-    null,
-  );
+  const [picked, setPicked] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+
+  const pickedTurn = picked === null ? undefined : props.turns[picked];
+  // Hovering is a pointer's preview; picking holds on every device.
+  const highlightedCountry =
+    (hasHover ? hovered : null) ?? pickedTurn?.song.country ?? null;
 
   return (
     <Box
@@ -51,20 +59,59 @@ const RunSummary = (props: RunSummaryProps) => {
         />
       </Box>
 
-      <RunSummaryPanel
-        score={props.score}
-        turns={props.turns}
-        nameInputValue={props.nameInputValue}
-        onNameInputChange={props.onNameInputChange}
-        onScoreFormSubmit={props.onScoreFormSubmit}
-        saving={props.saving}
-        saved={props.saved}
-        saveFailed={props.saveFailed}
-        onShowLeaderboard={props.onShowLeaderboard}
-        onRowHoverChange={(country) =>
-          setHighlightedCountry(hasHover ? country : null)
-        }
-      />
+      <Box
+        sx={{
+          position: "relative",
+          zIndex: 3,
+          display: "flex",
+          justifyContent: "center",
+          px: 1,
+          pt: 1,
+          pb: safeArea("bottom", 8),
+          animation: "panel-enter 320ms var(--ease-snap) 120ms both",
+          [LANDSCAPE_MEDIA]: {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: safeArea("bottom", 16),
+            px: 2,
+            pt: 0,
+            pb: 0,
+          },
+        }}
+      >
+        {pickedTurn && (
+          <Box
+            sx={{
+              position: "absolute",
+              bottom: "100%",
+              left: 0,
+              right: 0,
+              px: 2,
+              pb: 1,
+              display: "flex",
+              justifyContent: "center",
+            }}
+          >
+            <TurnDetail result={pickedTurn} turnNumber={(picked ?? 0) + 1} />
+          </Box>
+        )}
+
+        <RunSummaryStrip
+          score={props.score}
+          turns={props.turns}
+          nameInputValue={props.nameInputValue}
+          onNameInputChange={props.onNameInputChange}
+          onScoreFormSubmit={props.onScoreFormSubmit}
+          saving={props.saving}
+          saved={props.saved}
+          saveFailed={props.saveFailed}
+          onShowLeaderboard={props.onShowLeaderboard}
+          picked={picked}
+          onPick={(index) => setPicked(picked === index ? null : index)}
+          onCoverHoverChange={setHovered}
+        />
+      </Box>
     </Box>
   );
 };

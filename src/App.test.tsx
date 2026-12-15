@@ -11,7 +11,6 @@ import {
   answerAt,
   currentAnswer,
   guessOnMap,
-  hasDirectionIcon,
   homeButton,
   mapTarget,
   playButton,
@@ -20,6 +19,7 @@ import {
   startInfinite,
   submitGuess,
   wrongCountriesFor,
+  runScore,
 } from "./test/appHarness";
 
 // Integration tests mount the real <App> (real reducer, context, routing and
@@ -74,7 +74,8 @@ describe("App integration", () => {
         screen.getByText("Which country does this song originate from?"),
       ).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Country")).toBeInTheDocument();
-      expect(screen.getByLabelText("GeoHints")).toBeInTheDocument();
+      // The distance always shows, so there is no switch for it.
+      expect(screen.queryByLabelText("GeoHints")).not.toBeInTheDocument();
     });
 
     it("opens the scoreboard and returns to the menu", async () => {
@@ -219,19 +220,17 @@ describe("App integration", () => {
       expect(screen.getByTestId("CancelIcon")).toBeInTheDocument();
     });
 
-    it("shows distance and direction hints when GeoHints is enabled", async () => {
+    it("shows how far a wrong guess is from the answer, with no arrow", async () => {
       render(<App />);
       await startInfinite();
       act(() => spotifyPlayerControl.emitReady());
 
-      await userEvent.click(screen.getByLabelText("GeoHints"));
-
       const wrong = wrongCountriesFor(currentAnswer(), 1)[0]!;
       await submitGuess(wrong);
 
-      // Once in the guess list, once on the map.
-      expect(screen.getAllByText(/\d+\s*km/)).toHaveLength(2);
-      expect(hasDirectionIcon()).toBe(true);
+      // Once in the guess list, once on the map: "borders" or a figure in km.
+      expect(screen.getAllByText(/^(borders|[\d,]+ km)$/)).toHaveLength(2);
+      expect(screen.queryByTestId("NorthIcon")).not.toBeInTheDocument();
     });
 
     it("reveals the answer after five wrong guesses", async () => {
@@ -345,7 +344,7 @@ describe("App integration", () => {
   });
 
   describe("competition mode", () => {
-    it("shows the standings and what GeoHints cost", async () => {
+    it("shows the standings", async () => {
       render(<App />);
       await startCompetition();
 
@@ -354,7 +353,7 @@ describe("App integration", () => {
       expect(screen.getByText("Score")).toBeInTheDocument();
       expect(screen.getByText("0")).toBeInTheDocument();
       expect(screen.getByText(readsAs("1/10"))).toBeInTheDocument();
-      expect(screen.getByText("half points")).toBeInTheDocument();
+      expect(screen.queryByText("half points")).not.toBeInTheDocument();
     });
 
     it("scores across turns and reaches the Run summary", async () => {
@@ -371,7 +370,7 @@ describe("App integration", () => {
         );
       }
 
-      expect(screen.getByText("1500 points")).toBeInTheDocument();
+      expect(runScore()).toHaveTextContent(/^1500$/);
     });
 
     it("scores a map guess exactly like a typed one", async () => {
@@ -384,16 +383,17 @@ describe("App integration", () => {
       expect(screen.getByText("150")).toBeInTheDocument();
     });
 
-    it("halves the score for the round when GeoHints is enabled", async () => {
+    it("gives full points after a wrong guess showed its distance", async () => {
       render(<App />);
       await startCompetition();
       act(() => spotifyPlayerControl.emitReady());
 
-      await userEvent.click(screen.getByLabelText("GeoHints"));
+      const wrong = wrongCountriesFor(answerAt(0), 1)[0]!;
+      await submitGuess(wrong);
       await submitGuess(answerAt(0));
 
-      // 150 base, halved to 75 because hints were enabled this round.
-      expect(screen.getByText("75")).toBeInTheDocument();
+      // The second attempt's 80, not halved: seeing the distance costs nothing.
+      expect(screen.getByText("80")).toBeInTheDocument();
     });
   });
 

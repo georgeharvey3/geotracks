@@ -21,7 +21,6 @@ function turn(country: string, outcome: TurnOutcome): TurnResult {
     outcome,
     attempts: outcome === "named-first" ? 1 : 5,
     points: outcome === "named-first" ? 150 : 0,
-    geoHintsUsed: false,
   };
 }
 

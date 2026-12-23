@@ -83,3 +83,17 @@ longer costs three seconds. The clock stays as the fallback, for an embed that s
 Silence also had a second meaning this decision missed: a browser that refuses to auto-play. The embed
 then sends `playback_started` and reports itself paused, and the clock used to swap a perfectly good
 cut. `playback_started` now counts as proof that the track can play.
+
+## Update, 23 December 2026: a whole Album can be refused
+
+On 21 December the ninth turn was _Armenian Folk Dances_, and Spotify answers `COUNTRY_RESTRICTED` for
+all fourteen of its cuts in the market we checked from. The walk tried each one, each with the same
+message, and ended on a round with nothing to hear.
+
+After three refused cuts, the round now moves to **another Album of the same country**. The country is
+the answer, so the reasoning above still holds: the question, the scoring and the other nine turns do not
+change. The replacement is never one of the day's ten, which have turns of their own.
+
+If the country has no other Album (31 of 134 have only one), the walk tries the rest of the cuts. If they
+all refuse, the panel says so and the round ends by guessing, as before. Moving to a different country was
+not done, because players would then be scored on different answers.

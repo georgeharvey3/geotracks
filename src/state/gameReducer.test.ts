@@ -282,14 +282,88 @@ describe("gameReducer", () => {
       expect(next.song.link).toBe(CUTS[1]);
     });
 
-    it("gives up on the Album once every cut has refused", () => {
+    it("gives up once every cut has refused and the country has no other Album", () => {
       const next = gameReducer(
-        onCut(CUTS[1]!, { unplayableLinks: [CUTS[0]!, CUTS[2]!] }),
+        onCut(CUTS[1]!, {
+          albums: [],
+          unplayableLinks: [CUTS[0]!, CUTS[2]!],
+        }),
         { type: "SONG_UNPLAYABLE", link: CUTS[1]! },
       );
       expect(next.albumUnplayable).toBe(true);
       // The Song stays: the guess still stands, and the map still takes it.
       expect(next.song.link).toBe(CUTS[1]);
+    });
+
+    describe("when the whole Album is refused", () => {
+      const LONG = {
+        ...ALBUM,
+        tracks: [...CUTS, "https://open.spotify.com/track/cut4"],
+      };
+      const OTHER = {
+        country: "France",
+        album_name: "Another French Album",
+        tracks: ["https://open.spotify.com/track/other1"],
+      };
+      const ELSEWHERE = {
+        country: "Spain",
+        album_name: "A Spanish Album",
+        tracks: ["https://open.spotify.com/track/spain1"],
+      };
+      const refuse = (state: GameState) =>
+        gameReducer(state, { type: "SONG_UNPLAYABLE", link: state.song.link });
+      const refuseTimes = (state: GameState, times: number) =>
+        Array.from({ length: times }).reduce<GameState>(refuse, state);
+      const onLong = (overrides: Partial<GameState> = {}) =>
+        onCut(CUTS[0]!, {
+          library: [LONG, ELSEWHERE, OTHER],
+          albums: [ELSEWHERE, OTHER],
+          ...overrides,
+        });
+
+      it("moves to another Album of the same country after three refusals", () => {
+        const before = refuseTimes(onLong(), 2);
+        expect(before.song.album).toBe("Test Album");
+
+        const next = refuse(before);
+        expect(next.song).toEqual({
+          country: "France",
+          album: "Another French Album",
+          link: OTHER.tracks[0],
+        });
+        expect(next.albumUnplayable).toBe(false);
+        // Played now, so no later round may draw it.
+        expect(next.albums).toEqual([ELSEWHERE]);
+      });
+
+      it("tries the rest of the Album when the country has no other", () => {
+        const next = refuseTimes(onLong({ albums: [ELSEWHERE] }), 3);
+        expect(next.song.link).toBe(LONG.tracks[3]);
+        expect(refuse(next).albumUnplayable).toBe(true);
+      });
+
+      it("never takes an Album that has a turn of its own in the Run", () => {
+        const next = refuseTimes(
+          onLong({
+            gameMode: GAME_MODES.competition,
+            dailySongs: [
+              {
+                country: "France",
+                album: OTHER.album_name,
+                link: OTHER.tracks[0]!,
+              },
+            ],
+          }),
+          3,
+        );
+        expect(next.song.album).toBe("Test Album");
+      });
+
+      it("gives up when the replacement is refused too", () => {
+        const next = refuseTimes(onLong(), 4);
+        expect(next.albumUnplayable).toBe(true);
+        expect(next.song.country).toBe("France");
+      });
     });
 
     it("ignores a verdict on a Song that is no longer playing", () => {

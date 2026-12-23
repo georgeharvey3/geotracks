@@ -30,9 +30,8 @@ vi.mock(
 vi.mock("./hooks/useAdmin", () => import("./test/adminFake"));
 vi.mock("./hooks/useSpotifyAuth", () => import("./test/spotifyAuthFake"));
 
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("./test/zoomableGroupFake")).default,
+vi.mock("./Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("./test/panZoomFake")).default,
 }));
 
 const suggestion = (

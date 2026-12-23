@@ -6,9 +6,8 @@ import { MAP_FILLS, OUTCOME_FILLS } from "../../map/fills";
 import { TurnOutcome, TurnResult } from "../../types";
 
 // d3-zoom cannot run in jsdom; the rest of the map is the real library.
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("../../test/zoomableGroupFake")).default,
+vi.mock("../../Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("../../test/panZoomFake")).default,
 }));
 
 function turn(country: string, outcome: TurnOutcome): TurnResult {

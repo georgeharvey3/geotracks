@@ -43,6 +43,8 @@ const UNIT_CENTRE: [number, number] = [
 ];
 
 export interface MapViewport {
+  /** Pixels on screen per viewBox unit. */
+  unit: number;
   /** The viewBox, in the box's own aspect ratio. */
   width: number;
   height: number;
@@ -87,6 +89,7 @@ export function mapViewport(
   const halfH = (scale * UNIT_HEIGHT) / 2;
 
   return {
+    unit,
     width,
     height,
     scale,
@@ -120,4 +123,163 @@ export function panExtent(viewport: MapViewport, zoom: number): Extent {
 /** The Equal Earth projection a viewport describes. */
 export function projectionFor(viewport: MapViewport): GeoProjection {
   return geoEqualEarth().scale(viewport.scale).translate(viewport.translate);
+}
+
+/** Where the player is on the map: d3-zoom's transform, in viewBox units. */
+export interface View {
+  x: number;
+  y: number;
+  k: number;
+}
+
+export const MIN_ZOOM = 1;
+
+// How far in the player may zoom. Generous, because the furniture is
+// counter-scaled: zooming is how you separate a crowded archipelago and reach
+// the country under a pile of hints.
+export const MAX_ZOOM = 24;
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+
+/** The nearest view that `panExtent` allows. */
+export function clampView(view: View, viewport: MapViewport): View {
+  const { x, y, k } = view;
+  const [[left, top], [right, bottom]] = panExtent(viewport, k);
+  return {
+    k,
+    x: clamp(x, viewport.width - right * k, -left * k),
+    y: clamp(y, viewport.height - bottom * k, -top * k),
+  };
+}
+
+/**
+ * The same view after the map's box changed shape.
+ *
+ * When only the height changed, something under the map did it: the portrait
+ * tray grows by a row on the first guess and again at the reveal. The land then
+ * stays exactly where it is on screen, at the size it was, and the box simply
+ * shows less or more of it. The scale of a covering map follows the box's
+ * height, so holding the land still means zooming in by what the scale lost.
+ *
+ * When the width changed it is a different screen (a rotated phone, a resized
+ * window), and what carries over is the zoom and the centre.
+ */
+export function keepView(view: View, from: MapViewport, to: MapViewport): View {
+  const sameWidth = Math.abs(from.width * from.unit - to.width * to.unit) < 0.5;
+  const k = sameWidth
+    ? clamp(
+        (view.k * from.scale * from.unit) / (to.scale * to.unit),
+        MIN_ZOOM,
+        MAX_ZOOM,
+      )
+    : view.k;
+
+  // The point that holds still: the middle of the top edge, or the centre.
+  const down = sameWidth ? 0 : 0.5;
+  const worldX =
+    ((from.width / 2 - view.x) / view.k - from.translate[0]) / from.scale;
+  const worldY =
+    ((from.height * down - view.y) / view.k - from.translate[1]) / from.scale;
+
+  return clampView(
+    {
+      k,
+      x: to.width / 2 - k * (worldX * to.scale + to.translate[0]),
+      y: to.height * down - k * (worldY * to.scale + to.translate[1]),
+    },
+    to,
+  );
+}
+
+/** Space along each edge of the map that something else covers, in px. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+// How far inside the clear area a country is brought, as a share of it: far
+// enough in to see its neighbours, without centring it and moving more than
+// it takes.
+const LANDING_MARGIN = 0.25;
+
+/**
+ * The view that brings a point (in the viewBox, at zoom 1) inside the clear part
+ * of the map, moving as little as that takes and leaving the zoom alone.
+ */
+export function viewShowing(
+  view: View,
+  point: [number, number],
+  viewport: MapViewport,
+  insets: Insets,
+): View {
+  const { width, height, unit } = viewport;
+  const along = (at: number, size: number, before: number, after: number) => {
+    const low = before / unit;
+    const high = size - after / unit;
+    const margin = (high - low) * LANDING_MARGIN;
+    return clamp(at, low + margin, high - margin);
+  };
+  const atX = view.x + point[0] * view.k;
+  const atY = view.y + point[1] * view.k;
+  return clampView(
+    {
+      k: view.k,
+      x: view.x + along(atX, width, insets.left, insets.right) - atX,
+      y: view.y + along(atY, height, insets.top, insets.bottom) - atY,
+    },
+    viewport,
+  );
+}
+
+/**
+ * One frame of the glide between two views of the same zoom, `t` from 0 to 1.
+ *
+ * Eased at both ends, so the player sees which way the world is going. A
+ * glide longer than a screen pulls back on the way and returns to the same
+ * zoom: at zoom 10, Chile to Japan is a dozen screens, and at full zoom that is
+ * a blur with no direction in it.
+ */
+export function glideView(
+  from: View,
+  to: View,
+  viewport: MapViewport,
+  t: number,
+): View {
+  if (t >= 1) return to;
+  const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+  const screens = glideScreens(from, to, viewport);
+  const pullBack = clamp(screens, 1, from.k / MIN_ZOOM);
+  const k = from.k / pullBack ** Math.sin(Math.PI * t);
+
+  // The centre of the screen moves in a straight line over the world.
+  const { width, height } = viewport;
+  const centre = (v: View): [number, number] => [
+    (width / 2 - v.x) / v.k,
+    (height / 2 - v.y) / v.k,
+  ];
+  const [fromX, fromY] = centre(from);
+  const [toX, toY] = centre(to);
+  return clampView(
+    {
+      k,
+      x: width / 2 - k * (fromX + (toX - fromX) * eased),
+      y: height / 2 - k * (fromY + (toY - fromY) * eased),
+    },
+    viewport,
+  );
+}
+
+/** How far a glide travels, in screens. */
+export function glideScreens(
+  from: View,
+  to: View,
+  viewport: MapViewport,
+): number {
+  return Math.hypot(
+    (to.x - from.x) / viewport.width,
+    (to.y - from.y) / viewport.height,
+  );
 }

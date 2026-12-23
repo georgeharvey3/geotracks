@@ -7,32 +7,30 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Box } from "@mui/material";
 import {
   ComposableMap,
   Geography,
   Marker,
-  ZoomableGroup,
   useMapContext,
 } from "react-simple-maps";
 
+import PanZoomGroup from "./PanZoomGroup";
 import useHasHover from "../../hooks/useHasHover";
 import { MAP_FILLS } from "../../map/fills";
 import { COLORS, NIGHT_VEIL_OPACITY } from "../../tokens";
 import {
+  countryCoordinates,
   countryFeatures,
   countryNameByCode,
   polygonCodes,
   stragglerMarkers,
 } from "../../map/geography";
-import { mapViewport, panExtent, projectionFor } from "../../map/viewport";
-import { allowZoomGesture } from "../../map/zoomFilter";
+import { Insets, mapViewport, projectionFor } from "../../map/viewport";
 import { CHROME_CLEARANCE, safeArea } from "../../layout";
 
-// How far in the player may zoom. Generous, because the furniture is
-// counter-scaled: zooming is how you separate a crowded archipelago and reach
-// the country under a pile of hints.
-const MAX_ZOOM = 24;
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 // The viewBox, the projection and the pan bounds all follow the box the map is
 // drawn in: see `src/map/viewport.ts`. Panning goes on until any edge of the
@@ -162,6 +160,15 @@ interface BaseMapProps {
    * calling it (ADR-0003).
    */
   veil?: "none" | "night" | "lift" | "settle";
+  /**
+   * The country the player should be looking at. When it changes to one that is
+   * out of sight, the map glides to it; one already in sight moves nothing, and
+   * neither does one just picked on this map, which was under the player's own
+   * finger. Leave it out and the map only ever moves when dragged.
+   */
+  focusCode?: string;
+  /** The edges of the map that floating chrome covers, for `focusCode`. */
+  insets?: Insets;
 }
 
 /**
@@ -200,7 +207,10 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    // Flushed, because the observer runs before paint and a render scheduled
+    // from it does not: left to React, one frame shows the old map squeezed
+    // into the new box.
+    const observer = new ResizeObserver(() => flushSync(measure));
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
@@ -215,18 +225,22 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
   // One projection per viewport: the countries are projected once per change of
   // shape, never per render.
   const projection = useMemo(() => projectionFor(viewport), [viewport]);
-  // Recomputed per zoom level so the slack stays half a screen.
-  const extent = useMemo(() => panExtent(viewport, zoom), [viewport, zoom]);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const frameRef = useRef<number | null>(null);
 
-  // Panning reports every tick too, so only a real zoom change re-renders. The
-  // callback is stable because react-simple-maps re-attaches d3-zoom whenever
-  // it changes identity.
-  const handleMove = useCallback(({ zoom: next }: { zoom: number }) => {
-    setZoom((current) => (current === next ? current : next));
-  }, []);
+  const { focusCode } = props;
+  // The country last chosen on this map, for as long as the round it was in.
+  const [pickedCode, setPickedCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (focusCode === undefined) setPickedCode(null);
+  }, [focusCode]);
+  const focus = useMemo(() => {
+    if (focusCode === undefined || focusCode === pickedCode) return undefined;
+    const coordinates = countryCoordinates(focusCode);
+    const point = coordinates && projection(coordinates);
+    return point ? { key: focusCode, point } : undefined;
+  }, [focusCode, pickedCode, projection]);
 
   // Counter-scale for anything that should keep its size on screen.
   const fixed = 1 / zoom;
@@ -250,6 +264,7 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
     }
 
     setArmedCode(null);
+    setPickedCode(code);
     const name = countryNameByCode(code);
     if (name) props.onCommit(name);
   };
@@ -371,15 +386,11 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
           height={viewport.height}
           style={{ width: "100%", height: "100%", display: "block" }}
         >
-          <ZoomableGroup
-            minZoom={1}
-            maxZoom={MAX_ZOOM}
-            translateExtent={extent}
-            onMove={handleMove}
-            // No double-tap zoom: on touch it swallowed the tap that chooses
-            // an armed country. The library types this as taking an element;
-            // d3-zoom hands it the event.
-            filterZoomEvent={allowZoomGesture as never}
+          <PanZoomGroup
+            viewport={viewport}
+            onZoom={setZoom}
+            focus={focus}
+            insets={props.insets ?? NO_INSETS}
           >
             <Countries>
               {(geographies) =>
@@ -476,7 +487,7 @@ const BaseMap = ({ veil = "none", ...props }: BaseMapProps) => {
               ))}
 
             {props.overlay?.(fixed)}
-          </ZoomableGroup>
+          </PanZoomGroup>
         </ComposableMap>
       </Box>
 

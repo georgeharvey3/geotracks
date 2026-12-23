@@ -68,7 +68,8 @@ const PlayerControls = (props: PlayerControlsProps) => {
       >
         <ErrorOutlineIcon sx={{ fontSize: 24, color: "error.main" }} />
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Spotify can't play this album here — guess from the map, or move on
+          Spotify can't play this one here. You can still guess: the round ends
+          after five.
         </Typography>
       </Box>
     );

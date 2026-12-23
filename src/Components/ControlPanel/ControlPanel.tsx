@@ -64,7 +64,8 @@ const ControlPanel = (props: ControlPanelProps) => (
       )}
     </Stack>
 
-    {/* The round moved to another cut of its album because Spotify would not
+    {/* The round moved to another cut, of its album or of another from the
+        same country, because Spotify would not
         play the first. Said quietly: the question is unchanged, and the player
         did nothing wrong — but a Song that changes under a pressed play button
         with no word about it reads as the app misbehaving. */}
@@ -73,7 +74,8 @@ const ControlPanel = (props: ControlPanelProps) => (
         variant="caption"
         sx={{ display: "block", mt: 1, color: "text.secondary" }}
       >
-        Spotify couldn't play that track, so here's another from the same album.
+        Spotify couldn't play that track, so here's another from the same
+        country.
       </Typography>
     )}
 

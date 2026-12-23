@@ -3,6 +3,8 @@ import { Box } from "@mui/material";
 
 import {
   LANDSCAPE_MEDIA,
+  PANEL_MARGIN,
+  PANEL_WIDTH,
   PORTRAIT_PANEL_MAX_HEIGHT,
   safeArea,
 } from "../../layout";
@@ -66,8 +68,8 @@ const PanelSurface = ({ children }: { children: ReactNode }) => (
         // ends up somewhere the player cannot reach. Installed there is no
         // browser UI and the two are the same number.
         top: safeArea("top", 72),
-        right: safeArea("right", 24),
-        width: 380,
+        right: safeArea("right", PANEL_MARGIN),
+        width: PANEL_WIDTH,
         maxHeight:
           "calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))",
         pb: 1.5,

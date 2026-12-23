@@ -4,13 +4,11 @@ import { fireEvent, render, screen } from "../../test-utils";
 import BackdropMap from "./BackdropMap";
 import { MAP_FILLS } from "../../map/fills";
 import { stragglerMarkers } from "../../map/geography";
-import { mapViewport, panExtent } from "../../map/viewport";
 import { NIGHT_VEIL_OPACITY } from "../../tokens";
 
 // d3-zoom cannot run in jsdom; the rest of the map is the real library.
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("../../test/zoomableGroupFake")).default,
+vi.mock("../../Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("../../test/panZoomFake")).default,
 }));
 
 describe("BackdropMap", () => {
@@ -97,11 +95,6 @@ describe("BackdropMap", () => {
       .split(" ")
       .map(Number);
     expect(viewBox[2]).toBeCloseTo(viewBox[3]!);
-    expect(
-      screen
-        .getByTestId("zoomable-group")
-        .getAttribute("data-translate-extent"),
-    ).toBe(JSON.stringify(panExtent(mapViewport(1000, 1000, true), 1)));
   });
 
   it("names no country on hover — nothing here is a target", async () => {

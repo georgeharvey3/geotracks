@@ -16,9 +16,8 @@ vi.mock(
   () => import("./test/communityAlbumsFake"),
 );
 
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("./test/zoomableGroupFake")).default,
+vi.mock("./Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("./test/panZoomFake")).default,
 }));
 
 // Countries chosen only for what the catalogue holds: France and Jamaica have

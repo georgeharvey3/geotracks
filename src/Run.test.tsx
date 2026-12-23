@@ -40,9 +40,8 @@ vi.mock(
 
 // The map's pan/zoom wrapper is the one part jsdom cannot run (d3-zoom); the
 // rest of the map is real, so map guesses go through the real guess pipeline.
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("./test/zoomableGroupFake")).default,
+vi.mock("./Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("./test/panZoomFake")).default,
 }));
 
 // Split out of `App.test.tsx`, which reached the 60s of worker-RPC headroom a

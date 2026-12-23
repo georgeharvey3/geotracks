@@ -7,9 +7,8 @@ import { setHoverCapability } from "../../test/hoverCapability";
 import { TurnResult } from "../../types";
 
 // d3-zoom cannot run in jsdom; the rest of the map is the real library.
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("../../test/zoomableGroupFake")).default,
+vi.mock("../../Components/WorldMap/PanZoomGroup", async () => ({
+  default: (await import("../../test/panZoomFake")).default,
 }));
 
 function turn(

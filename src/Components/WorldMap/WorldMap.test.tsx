@@ -9,13 +9,11 @@ import { countryFeatures } from "../../map/geography";
 import WorldMap from "./WorldMap";
 import { distanceStepFill } from "../../helpers/distanceStep";
 import { setHoverCapability } from "../../test/hoverCapability";
-import { zoomTo } from "../../test/zoomableGroupFake";
-import { mapViewport, panExtent } from "../../map/viewport";
+import { zoomTo } from "../../test/panZoomFake";
 import { Guess } from "../../types";
 
-vi.mock("react-simple-maps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-simple-maps")>()),
-  ZoomableGroup: (await import("../../test/zoomableGroupFake")).default,
+vi.mock("./PanZoomGroup", async () => ({
+  default: (await import("../../test/panZoomFake")).default,
 }));
 
 // The map's clickable target for a country: its polygon, or — for a straggler
@@ -207,22 +205,6 @@ describe("WorldMap", () => {
       expect(scaleOf(target("Monaco"))).toBe("scale(0.25)");
     });
 
-    it("bounds panning to the world, with half a screen of slack", () => {
-      renderMap();
-      const viewport = mapViewport(0, 0, true);
-      const extent = () =>
-        screen
-          .getByTestId("zoomable-group")
-          .getAttribute("data-translate-extent");
-
-      // Any edge of the world can come to the middle of the screen.
-      expect(extent()).toBe(JSON.stringify(panExtent(viewport, 1)));
-
-      // The slack is half a screen at every zoom, so it shrinks in world units.
-      zoomTo(4);
-      expect(extent()).toBe(JSON.stringify(panExtent(viewport, 4)));
-    });
-
     it("keeps country outlines hairline-thin as the map zooms in", () => {
       renderMap();
       const widthAtRest = Number(target("France").getAttribute("stroke-width"));
@@ -232,6 +214,44 @@ describe("WorldMap", () => {
       expect(Number(target("France").getAttribute("stroke-width"))).toBeCloseTo(
         widthAtRest / 4,
       );
+    });
+  });
+
+  // The map moves for the player only to show them something they cannot see.
+  describe("what it brings into sight", () => {
+    const focus = () => screen.getByTestId("pan-zoom").dataset.focus;
+    const board = (props: Partial<React.ComponentProps<typeof WorldMap>>) => (
+      <WorldMap
+        guesses={[]}
+        answer="Brazil"
+        finished={false}
+        onCommit={onCommit}
+        {...props}
+      />
+    );
+
+    it("shows a typed guess, and then the missed answer", () => {
+      const { rerender } = render(board({}));
+      expect(focus()).toBeUndefined();
+
+      rerender(board({ guesses: [wrong("France", 8000)] }));
+      expect(focus()).toBe("FR");
+
+      rerender(board({ guesses: [wrong("France", 8000)], finished: true }));
+      expect(focus()).toBe("BR");
+    });
+
+    it("stays put for a guess made on the map itself", () => {
+      setHoverCapability(true);
+      const { rerender } = render(board({}));
+      fireEvent.click(target("Peru"));
+      rerender(board({ guesses: [wrong("Peru", 0)] }));
+      expect(focus()).toBeUndefined();
+
+      // The next round starts afresh: Peru typed is not Peru tapped.
+      rerender(board({}));
+      rerender(board({ guesses: [wrong("Peru", 0)] }));
+      expect(focus()).toBe("PE");
     });
   });
 

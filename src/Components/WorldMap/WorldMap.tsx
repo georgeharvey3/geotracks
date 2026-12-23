@@ -1,8 +1,10 @@
 import { useMemo } from "react";
+import { useMediaQuery } from "@mui/material";
 import { Marker } from "react-simple-maps";
 
 import BaseMap from "./BaseMap";
 import { distanceStepFill, formatDistance } from "../../helpers/distanceStep";
+import { GAME_MAP_INSETS, LANDSCAPE_QUERY } from "../../layout";
 import { MAP_FILLS } from "../../map/fills";
 import {
   Coordinates,
@@ -65,6 +67,16 @@ const WorldMap = (props: WorldMapProps) => {
   const revealAnswer =
     props.finished && !props.guesses.some((guess) => guess.correct);
 
+  // What the round last had to say, and so what should be in sight: the answer
+  // once it is revealed, otherwise the latest guess. A typed guess and a missed
+  // answer are often off screen, in portrait above all, where two thirds of the
+  // world is.
+  const latestGuess = props.guesses[props.guesses.length - 1];
+  const focusCode = revealAnswer
+    ? answerCode
+    : latestGuess && countryCodeByName(latestGuess.country);
+  const landscape = useMediaQuery(LANDSCAPE_QUERY, { noSsr: true });
+
   const stateFor = (code: string): GuessState | undefined => {
     const guess = guessByCode.get(code);
     if (guess) return guess.correct ? "correct" : "wrong";
@@ -121,6 +133,8 @@ const WorldMap = (props: WorldMapProps) => {
       // A guess is irreversible, so on touch it costs a tap to arm first.
       armOnTouch
       onCommit={props.onCommit}
+      focusCode={focusCode}
+      insets={landscape ? GAME_MAP_INSETS.landscape : GAME_MAP_INSETS.portrait}
       // Every guess and the reveal carry an outline: on cream land the nearest
       // distance step is barely 1.3:1 against the land underneath it.
       marked={(code) => stateFor(code) !== undefined}

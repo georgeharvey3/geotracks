@@ -12,14 +12,15 @@ import type { Song, SongMetadata } from "../types";
  * The real hook owns the imperative Spotify IFrame integration; here we replace
  * it with an in-memory store the test drives through `emit*` helpers
  * (ready/playing/paused/finished/load-failure). The player commands
- * (`onPlayClicked`, `togglePlay`, `onRetryLoad`, `embedRef`) are `vi.fn` spies
- * so wiring can be asserted, and the default play/toggle behaviour flips the
+ * (`onPlayClicked`, `play`, `onRetryLoad`, `embedRef`) are `vi.fn` spies
+ * so wiring can be asserted, and the default play behaviour flips the
  * playing/finished flags so the UI reacts the way it would in the real app.
  */
 
 interface Snapshot {
   songReady: boolean;
   songPlaying: boolean;
+  songStarting: boolean;
   songFinished: boolean;
   songLoadFailed: boolean;
   metadata: SongMetadata;
@@ -30,6 +31,7 @@ interface Snapshot {
 const INITIAL: Snapshot = {
   songReady: false,
   songPlaying: false,
+  songStarting: false,
   songFinished: false,
   songLoadFailed: false,
   metadata: {},
@@ -71,8 +73,8 @@ const onPlayClicked = vi.fn(() => {
   }
 });
 
-const togglePlay = vi.fn(() => {
-  emit({ songPlaying: !snapshot.songPlaying });
+const play = vi.fn(() => {
+  emit({ songPlaying: true, songFinished: false });
 });
 
 const onRetryLoad = vi.fn(() => {
@@ -113,7 +115,7 @@ export const spotifyPlayerControl = {
     // Loading for it: `emitReady` afterwards is the new cut coming up.
     emit({ songPlaying: false, songReady: false, unplayableLink: loadedLink }),
   onPlayClicked,
-  togglePlay,
+  play,
   onRetryLoad,
   embedRef,
   reset: () => {
@@ -121,7 +123,7 @@ export const spotifyPlayerControl = {
     loadedLink = undefined;
     listeners.forEach((listener) => listener());
     onPlayClicked.mockClear();
-    togglePlay.mockClear();
+    play.mockClear();
     onRetryLoad.mockClear();
     embedRef.mockClear();
   },
@@ -138,6 +140,7 @@ export default function useSpotifyPlayerFake(
     embedRef,
     songReady: snap.songReady,
     songPlaying: snap.songPlaying,
+    songStarting: snap.songStarting,
     songFinished: snap.songFinished,
     songLoadFailed: snap.songLoadFailed,
     metadata: snap.metadata,
@@ -147,7 +150,7 @@ export default function useSpotifyPlayerFake(
     unplayableLink:
       snap.unplayableLink === song?.link ? snap.unplayableLink : undefined,
     onPlayClicked,
-    togglePlay,
+    play,
     onRetryLoad,
   };
 }

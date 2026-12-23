@@ -36,6 +36,14 @@ export default function useKeyboardShortcuts({
       const isInputFocused = document.activeElement === inputRef.current;
       if (isInputFocused) return;
 
+      // A held key is one press, not a stream of them.
+      if (e.repeat) return;
+
+      // A button reached with Tab answers Space and Enter itself. Answering here
+      // as well would toggle twice, and leave playback where it was.
+      const onButton = document.activeElement?.closest("button, a[href]");
+      if (onButton && (e.key === " " || e.key === "Enter")) return;
+
       if (e.key === " ") {
         onPlayRef.current();
         return;
@@ -53,10 +61,20 @@ export default function useKeyboardShortcuts({
       }
     };
 
+    // A button keeps the focus after a mouse click, and the next Space would
+    // press it again instead of being the shortcut. `detail` is 0 for a click
+    // made with the keyboard, which must keep its place.
+    const handleClick = (e: MouseEvent) => {
+      const focused = document.activeElement;
+      if (e.detail > 0 && focused instanceof HTMLButtonElement) focused.blur();
+    };
+
+    document.addEventListener("click", handleClick);
     document.addEventListener("keypress", handleKeyPress);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      document.removeEventListener("click", handleClick);
       document.removeEventListener("keypress", handleKeyPress);
       document.removeEventListener("keydown", handleKeyDown);
     };

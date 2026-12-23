@@ -184,9 +184,9 @@ describe("App integration", () => {
       ).toBeInTheDocument();
 
       // The player pressed play already: the new cut starts by itself.
-      spotifyPlayerControl.togglePlay.mockClear();
+      spotifyPlayerControl.play.mockClear();
       act(() => spotifyPlayerControl.emitReady());
-      expect(spotifyPlayerControl.togglePlay).toHaveBeenCalledTimes(1);
+      expect(spotifyPlayerControl.play).toHaveBeenCalledTimes(1);
     });
 
     it("shows a retry fallback on load failure and recovers", async () => {

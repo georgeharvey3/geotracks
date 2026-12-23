@@ -42,6 +42,13 @@ export const NUM_COMPETITION_TURNS = 10;
 // This is the upper bound the leaderboard `.validate` rule enforces (issue #7).
 export const MAX_COMPETITION_SCORE = SCORE_VALUES[1]! * NUM_COMPETITION_TURNS;
 
+/**
+ * How many cuts of one Album may refuse before the round tries another Album.
+ * A refusal is usually the whole record's (a licence that stops at a border),
+ * and each further cut costs the player a load to find that out.
+ */
+const MAX_REFUSED_CUTS = 3;
+
 // `screen` is the app's single router. Explore keeps its own state in its own
 // reducer (ADR-0003), but which surface is on screen is decided in one place.
 export type Screen =
@@ -83,14 +90,15 @@ export interface GameState {
   /** Points this round has earned so far: 0 until the answer is named. */
   roundPoints: number;
   /**
-   * The cuts of this round's Album that the embed loaded and would not start.
+   * The cuts the embed loaded this round and would not start.
    * Spotify plays a listener who is not signed in a track's *preview*, and a
    * track with none loads to a play button that does nothing — so the round
-   * moves to another cut of the same Album, whose country is the same answer.
-   * Kept so the walk through the Album never revisits one.
+   * moves to another cut of the same Album, or failing that to another Album of
+   * the same country: either way the answer is the same. Kept so the walk never
+   * revisits one.
    */
   unplayableLinks: string[];
-  /** Every cut of the round's Album has refused. There is nothing left to try. */
+  /** Every cut has refused, and the country has no other Album to try. */
   albumUnplayable: boolean;
   /**
    * The Run so far, one entry per retired turn — Competition only, since
@@ -401,21 +409,27 @@ function turnResultFrom(state: GameState): TurnResult {
 }
 
 /**
+ * The round's Album, looked up by name and country in the whole Library rather
+ * than the pool, which let it go when the round drew it.
+ */
+function libraryAlbum(state: GameState): LibraryAlbum | undefined {
+  return state.library.find(
+    (candidate) =>
+      candidate.album_name === state.song.album &&
+      candidate.country === state.song.country,
+  );
+}
+
+/**
  * The next cut of the round's Album after `failed`, skipping every link in
- * `tried`, or undefined when none is left. The Album is looked up by name and
- * country in the whole Library rather than the pool, which let it go when the
- * round drew it.
+ * `tried`, or undefined when none is left.
  */
 function anotherCut(
   state: GameState,
   failed: string,
   tried: string[],
 ): string | undefined {
-  const album = state.library.find(
-    (candidate) =>
-      candidate.album_name === state.song.album &&
-      candidate.country === state.song.country,
-  );
+  const album = libraryAlbum(state);
   if (!album) return undefined;
 
   const { tracks } = album;
@@ -425,6 +439,28 @@ function anotherCut(
     if (link !== undefined && !tried.includes(link)) return link;
   }
   return undefined;
+}
+
+/**
+ * Another Album of the round's country, for when its own will not play here.
+ * It comes from the pool, so it is not one this session has already played, and
+ * in Competition it is never one of the day's ten, which have turns of their own.
+ */
+function anotherAlbum(
+  state: GameState,
+  tried: string[],
+): LibraryAlbum | undefined {
+  const spokenFor =
+    state.gameMode === GAME_MODES.competition
+      ? state.dailySongs.map((song) => song.album)
+      : [];
+  return state.albums.find(
+    (album) =>
+      album.country === state.song.country &&
+      album.album_name !== state.song.album &&
+      !spokenFor.includes(album.album_name) &&
+      album.tracks.some((link) => !tried.includes(link)),
+  );
 }
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
@@ -633,15 +669,35 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // lost and the answer does not change: the Song is one cut of an Album, and
     // the Album's country is what the player is guessing, so any other cut of
     // it is the same question. Walk forward from the one that refused, wrapping,
-    // to the first not yet tried; run out, and the Album itself is the problem.
+    // to the first not yet tried. After a few refusals the Album itself is the
+    // likely problem, so the round moves to another Album of the same country,
+    // which is still the same question.
     case "SONG_UNPLAYABLE": {
       if (action.link !== state.song.link) return state;
       if (state.unplayableLinks.includes(action.link)) return state;
 
       const unplayableLinks = [...state.unplayableLinks, action.link];
-      const next = anotherCut(state, action.link, unplayableLinks);
+      const cut = anotherCut(state, action.link, unplayableLinks);
 
-      return next === undefined
+      // The count is of the round's current Album: a replacement gets its own.
+      const tracks = libraryAlbum(state)?.tracks ?? [];
+      const refused = unplayableLinks.filter((link) => tracks.includes(link));
+      if (cut === undefined || refused.length >= MAX_REFUSED_CUTS) {
+        const album = anotherAlbum(state, unplayableLinks);
+        const link = album?.tracks.find(
+          (track) => !unplayableLinks.includes(track),
+        );
+        if (album && link !== undefined) {
+          return {
+            ...state,
+            unplayableLinks,
+            albums: state.albums.filter((other) => other !== album),
+            song: { country: album.country, album: album.album_name, link },
+          };
+        }
+      }
+
+      return cut === undefined
         ? { ...state, unplayableLinks, albumUnplayable: true }
         : {
             ...state,
@@ -650,7 +706,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             song: {
               country: state.song.country,
               album: state.song.album,
-              link: next,
+              link: cut,
             },
           };
     }

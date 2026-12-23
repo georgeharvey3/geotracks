@@ -12,6 +12,7 @@ const createDefaultProps = (
   songFinished: false,
   onPlayClicked: vi.fn(),
   songPlaying: false,
+  songStarting: false,
   onFormSubmit: vi.fn(),
   finished: false,
   errorMessage: "",

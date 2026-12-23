@@ -24,6 +24,8 @@ interface PlayerControlsProps {
   albumUnplayable?: boolean;
   songFinished: boolean;
   songPlaying: boolean;
+  /** Asked to play, and no sound yet. Pressing the button calls it off. */
+  songStarting: boolean;
   onRetryLoad: () => void;
   onPlayClicked: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }
@@ -31,9 +33,19 @@ interface PlayerControlsProps {
 // Play/pause/replay button, with the load-failure retry fallback. Sized to sit
 // in a row inside the control panel, so it carries no outer margins of its own.
 const PlayerControls = (props: PlayerControlsProps) => {
+  // Loading and starting look the same on purpose: a Song that plays by itself
+  // goes from spinner to Pause once, when there is something to hear.
   let buttonIcon = <CircularProgress size={24} color="inherit" />;
+  let label = "Loading";
   if (props.songReady) {
-    if (props.songFinished) {
+    label = props.songFinished
+      ? "Replay"
+      : props.songPlaying
+        ? "Pause"
+        : "Play";
+    if (props.songStarting) {
+      // Still the spinner.
+    } else if (props.songFinished) {
       buttonIcon = <ReplayIcon sx={{ fontSize: 28 }} />;
     } else if (props.songPlaying) {
       buttonIcon = <PauseIcon sx={{ fontSize: 28 }} />;
@@ -92,6 +104,7 @@ const PlayerControls = (props: PlayerControlsProps) => {
 
   return (
     <IconButton
+      aria-label={label}
       disabled={!props.songReady}
       onClick={props.onPlayClicked}
       sx={{
@@ -121,6 +134,10 @@ const PlayerControls = (props: PlayerControlsProps) => {
           bgcolor: "action.disabledBackground",
           boxShadow: `0 4px 0 0 ${COLORS.rule}`,
           transform: "none",
+          // The next Song loads in about 300ms. Greying out only after that
+          // keeps the button from blinking on every change of Song.
+          transition:
+            "background-color 0ms 500ms, box-shadow 0ms 500ms, color 0ms 500ms",
         },
         "@media (prefers-reduced-motion: reduce)": {
           transition: "none",

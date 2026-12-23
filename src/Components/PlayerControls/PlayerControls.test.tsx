@@ -10,6 +10,7 @@ const createDefaultProps = (
   songLoadFailed: false,
   songFinished: false,
   songPlaying: false,
+  songStarting: false,
   onRetryLoad: vi.fn(),
   onPlayClicked: vi.fn(),
   ...overrides,
@@ -24,6 +25,22 @@ describe("PlayerControls", () => {
   it("renders the pause button when playing", () => {
     render(<PlayerControls {...createDefaultProps({ songPlaying: true })} />);
     expect(screen.getByTestId("PauseIcon")).toBeInTheDocument();
+  });
+
+  it("shows a spinner that can still be pressed while the song starts", async () => {
+    const onPlayClicked = vi.fn();
+    render(
+      <PlayerControls
+        {...createDefaultProps({
+          songPlaying: true,
+          songStarting: true,
+          onPlayClicked,
+        })}
+      />,
+    );
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(onPlayClicked).toHaveBeenCalledTimes(1);
   });
 
   it("renders the replay button when finished", () => {

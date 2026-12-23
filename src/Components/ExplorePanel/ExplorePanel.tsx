@@ -19,6 +19,7 @@ interface ExplorePanelProps {
   songLoadFailed: boolean;
   songFinished: boolean;
   songPlaying: boolean;
+  songStarting: boolean;
   onRetryLoad: () => void;
   onPlayClicked: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onSkipClicked: () => void;
@@ -67,6 +68,7 @@ const ExplorePanel = (props: ExplorePanelProps) => (
             songLoadFailed={props.songLoadFailed}
             songFinished={props.songFinished}
             songPlaying={props.songPlaying}
+            songStarting={props.songStarting}
             onRetryLoad={props.onRetryLoad}
             onPlayClicked={props.onPlayClicked}
           />

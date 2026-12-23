@@ -49,12 +49,13 @@ const ExploreScreen = () => {
 
   // Choosing a country and skipping both start playing by themselves: the
   // click on the map is the user gesture, on every device. Fire only on the
-  // not-ready -> ready transition, so a re-render can't re-toggle a Song the
-  // player has since paused.
-  useEffect(() => {
+  // not-ready -> ready transition, so a re-render can't restart a Song the
+  // player has since paused. A layout effect, so the button never paints as
+  // Play on the way to playing.
+  useLayoutEffect(() => {
     const becameReady = !wasReadyRef.current && player.songReady;
     wasReadyRef.current = player.songReady;
-    if (becameReady) player.togglePlay();
+    if (becameReady) player.play();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player.songReady]);
 
@@ -98,6 +99,7 @@ const ExploreScreen = () => {
       songLoadFailed={player.songLoadFailed}
       songFinished={player.songFinished}
       songPlaying={player.songPlaying}
+      songStarting={player.songStarting}
       onRetryLoad={player.onRetryLoad}
       onPlayClicked={player.onPlayClicked}
       onSkipClicked={skip}

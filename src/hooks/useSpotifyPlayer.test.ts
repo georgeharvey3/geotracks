@@ -12,15 +12,21 @@ import { Song } from "../types";
 function fakeIFrameApi() {
   const readyListeners: (() => void)[] = [];
   const playbackListeners: ((e: SpotifyPlaybackEvent) => void)[] = [];
+  const startedListeners: (() => void)[] = [];
+  const errorListeners: ((e: { data: SpotifyPlaybackError }) => void)[] = [];
 
   const controller: SpotifyEmbedController = {
-    togglePlay: vi.fn(),
+    resume: vi.fn(),
+    pause: vi.fn(),
+    restart: vi.fn(),
     seek: vi.fn(),
     loadUri: vi.fn(),
     destroy: vi.fn(),
     addListener: ((event: string, callback: never) => {
       if (event === "ready") readyListeners.push(callback);
       if (event === "playback_update") playbackListeners.push(callback);
+      if (event === "playback_started") startedListeners.push(callback);
+      if (event === "error") errorListeners.push(callback);
     }) as SpotifyEmbedController["addListener"],
   };
 
@@ -34,6 +40,13 @@ function fakeIFrameApi() {
     api,
     controller,
     emitReady: () => readyListeners.forEach((listener) => listener()),
+    emitStarted: () => startedListeners.forEach((listener) => listener()),
+    emitError: (recoverable: boolean) =>
+      errorListeners.forEach((listener) =>
+        listener({
+          data: { code: "playback_error", message: "refused", recoverable },
+        }),
+      ),
     emitPlayback: (data: Partial<SpotifyPlaybackData>) =>
       playbackListeners.forEach((listener) =>
         listener({
@@ -65,7 +78,9 @@ function deferredIFrameApi() {
     createController: vi.fn((element, _options, callback) => {
       const readyListeners: (() => void)[] = [];
       const controller: SpotifyEmbedController = {
-        togglePlay: vi.fn(),
+        resume: vi.fn(),
+        pause: vi.fn(),
+        restart: vi.fn(),
         seek: vi.fn(),
         loadUri: vi.fn(),
         destroy: vi.fn(),
@@ -73,9 +88,8 @@ function deferredIFrameApi() {
           if (event === "ready") readyListeners.push(listener);
         }) as SpotifyEmbedController["addListener"],
       };
-      // The real API draws its iframe into the element it was handed, which is
-      // what tearing the embed down takes away again.
-      element.appendChild(document.createElement("iframe"));
+      // The real API puts its iframe where the element it was handed was.
+      element.replaceWith(document.createElement("iframe"));
       created.push({
         controller,
         deliver: () => callback(controller),
@@ -275,10 +289,32 @@ describe("useSpotifyPlayer", () => {
     expect(rendered.result.current.songReady).toBe(true);
 
     act(() => rendered.result.current.onPlayClicked());
-    expect(live.controller.togglePlay).toHaveBeenCalled();
-    expect(superseded.controller.togglePlay).not.toHaveBeenCalled();
+    expect(live.controller.resume).toHaveBeenCalled();
+    expect(superseded.controller.resume).not.toHaveBeenCalled();
     // And it was not left running in the background either.
     expect(superseded.controller.destroy).toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it("retries with an embed that is on the page", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const spotify = deferredIFrameApi();
+    act(() => window.onSpotifyIframeApiReady!(spotify.api));
+
+    const rendered = renderHook(() => useSpotifyPlayer(SONG, OPTIONS));
+    const element = document.createElement("div");
+    act(() => rendered.result.current.embedRef(element));
+    await settle();
+    expect(element.querySelectorAll("iframe")).toHaveLength(1);
+
+    act(() => vi.advanceTimersByTime(LOAD_TIMEOUT_MS));
+    expect(spotify.created).toHaveLength(2);
+    expect(element.querySelectorAll("iframe")).toHaveLength(1);
+
+    act(() => rendered.result.current.onRetryLoad());
+    expect(spotify.created).toHaveLength(3);
+    expect(element.querySelectorAll("iframe")).toHaveLength(1);
 
     vi.useRealTimers();
   });
@@ -352,6 +388,193 @@ describe("useSpotifyPlayer", () => {
       act(() => vi.advanceTimersByTime(PLAY_TIMEOUT_MS));
 
       expect(result.current.unplayableLink).toBeUndefined();
+    });
+  });
+
+  // The reports in these tests are the ones the real embed sends, in the order
+  // it sends them.
+  describe("keeping the button and the music together", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    type Player = Awaited<ReturnType<typeof renderPlayer>>;
+
+    const button = ({ result }: Player) =>
+      result.current.songFinished
+        ? "replay"
+        : result.current.songStarting
+          ? "starting"
+          : result.current.songPlaying
+            ? "pause"
+            : "play";
+
+    const NEXT: Song = {
+      ...SONG,
+      link: "https://open.spotify.com/track/def456",
+    };
+
+    async function readyPlayer() {
+      const player = await renderPlayer(SONG);
+      act(() => player.spotify.emitReady());
+      return player;
+    }
+
+    async function playingPlayer() {
+      const player = await readyPlayer();
+      act(() => player.result.current.onPlayClicked());
+      act(() => player.spotify.emitPlayback({ position: 900 }));
+      expect(button(player)).toBe("pause");
+      return player;
+    }
+
+    it("goes from Play to Pause once, when there is something to hear", async () => {
+      const player = await readyPlayer();
+      const { spotify, result } = player;
+      const seen = [button(player)];
+      const step = (action: () => void) => {
+        act(action);
+        if (seen[seen.length - 1] !== button(player)) seen.push(button(player));
+      };
+
+      step(() => result.current.onPlayClicked());
+      // "Playing", before anything has been fetched.
+      step(() => spotify.emitPlayback({ position: 0 }));
+      step(() => spotify.emitStarted());
+      step(() => spotify.emitPlayback({ position: 0, isBuffering: true }));
+      step(() => spotify.emitPlayback({ position: 0 }));
+      step(() => spotify.emitPlayback({ position: 963 }));
+
+      expect(seen).toEqual(["play", "starting", "pause"]);
+    });
+
+    it("pauses at once, whatever reports are still on their way", async () => {
+      const player = await playingPlayer();
+      act(() => player.result.current.onPlayClicked());
+      expect(button(player)).toBe("play");
+
+      // Sent before the pause reached the embed.
+      act(() => player.spotify.emitPlayback({ position: 1900 }));
+      expect(button(player)).toBe("play");
+      act(() =>
+        player.spotify.emitPlayback({ position: 1950, isPaused: true }),
+      );
+      expect(button(player)).toBe("play");
+    });
+
+    it("is not undone by the report of a pause already taken back", async () => {
+      const player = await playingPlayer();
+      act(() => player.result.current.onPlayClicked());
+      act(() => player.result.current.onPlayClicked());
+      act(() => player.spotify.emitPlayback({ position: 950, isPaused: true }));
+      expect(button(player)).toBe("pause");
+    });
+
+    it("does not flash a spinner for a resume, unless it is slow", async () => {
+      const player = await playingPlayer();
+      act(() => player.result.current.onPlayClicked());
+      act(() => player.spotify.emitPlayback({ position: 950, isPaused: true }));
+
+      act(() => player.result.current.onPlayClicked());
+      expect(button(player)).toBe("pause");
+      act(() => vi.advanceTimersByTime(1100));
+      expect(button(player)).toBe("starting");
+      act(() => player.spotify.emitPlayback({ position: 1200 }));
+      expect(button(player)).toBe("pause");
+    });
+
+    it("goes back to Play when the browser refuses to auto-play", async () => {
+      const player = await readyPlayer();
+      act(() => player.result.current.play());
+      act(() => player.spotify.emitPlayback({ isPaused: true }));
+      act(() => player.spotify.emitStarted());
+      act(() => player.spotify.emitPlayback({ isPaused: true }));
+      act(() => vi.advanceTimersByTime(PLAY_TIMEOUT_MS));
+
+      expect(button(player)).toBe("play");
+      // The track is fine, so it must not be swapped for another.
+      expect(player.result.current.unplayableLink).toBeUndefined();
+
+      // One press is then enough.
+      act(() => player.result.current.onPlayClicked());
+      act(() => player.spotify.emitPlayback({ position: 155 }));
+      expect(button(player)).toBe("pause");
+    });
+
+    it("reports an unplayable Song as soon as the embed says so", async () => {
+      const { result, spotify } = await readyPlayer();
+      act(() => result.current.onPlayClicked());
+      act(() => spotify.emitError(true));
+      expect(result.current.unplayableLink).toBeUndefined();
+      act(() => spotify.emitError(false));
+      expect(result.current.unplayableLink).toBe(SONG.link);
+    });
+
+    it("sends play again when a second ready replaces the first", async () => {
+      const { result, rerender, spotify } = await readyPlayer();
+      rerender({ song: NEXT });
+      act(() => spotify.emitReady());
+      act(() => result.current.play());
+      expect(spotify.controller.resume).toHaveBeenCalledTimes(1);
+
+      act(() => spotify.emitReady());
+      expect(spotify.controller.resume).toHaveBeenCalledTimes(2);
+    });
+
+    it("lends nothing from one Song to the next", async () => {
+      const player = await playingPlayer();
+      player.rerender({ song: NEXT });
+      expect(player.result.current.songReady).toBe(false);
+      expect(player.result.current.songPlaying).toBe(false);
+
+      // The old Song's last report, crossing the load.
+      act(() => player.spotify.emitPlayback({ position: 200000 }));
+      act(() => player.spotify.emitReady());
+      expect(button(player)).toBe("play");
+      await settle();
+    });
+
+    it("ends a Clip with one pause and replays it without a reload", async () => {
+      const player = await playingPlayer();
+      const { controller } = player.spotify;
+      act(() => player.spotify.emitPlayback({ position: 30100 }));
+      expect(button(player)).toBe("replay");
+      expect(controller.pause).toHaveBeenCalledTimes(1);
+
+      act(() => player.result.current.onPlayClicked());
+      expect(controller.restart).toHaveBeenCalledTimes(1);
+      expect(controller.loadUri).not.toHaveBeenCalled();
+      // A report from the end of the last listen does not end this one.
+      act(() =>
+        player.spotify.emitPlayback({ position: 30200, isPaused: true }),
+      );
+      expect(button(player)).toBe("starting");
+      act(() => player.spotify.emitPlayback({ position: 700 }));
+      expect(button(player)).toBe("pause");
+    });
+
+    it("shows a stall, and gives the button back if it never ends", async () => {
+      const player = await playingPlayer();
+      act(() =>
+        player.spotify.emitPlayback({ position: 1900, isBuffering: true }),
+      );
+      expect(button(player)).toBe("pause");
+      act(() => vi.advanceTimersByTime(1100));
+      expect(button(player)).toBe("starting");
+      act(() => vi.advanceTimersByTime(15000));
+      expect(button(player)).toBe("play");
+      expect(player.spotify.controller.pause).toHaveBeenCalled();
+    });
+
+    it("follows playback that something else started or stopped", async () => {
+      const player = await playingPlayer();
+      act(() =>
+        player.spotify.emitPlayback({ position: 1900, isPaused: true }),
+      );
+      expect(button(player)).toBe("play");
+      act(() => player.spotify.emitPlayback({ position: 2000 }));
+      expect(button(player)).toBe("pause");
     });
   });
 });

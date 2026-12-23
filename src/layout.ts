@@ -17,6 +17,26 @@ export const LANDSCAPE_MEDIA = `@media ${LANDSCAPE_QUERY}`;
 /** Vertical space the overlay chrome (home button + title) needs left clear. */
 export const CHROME_CLEARANCE = 56;
 
+/** Landscape: the panel's width, and its gap from the edge of the screen. */
+export const PANEL_WIDTH = 380;
+export const PANEL_MARGIN = 24;
+
+/**
+ * What floats over the game's map, in px along each edge, so that a country the
+ * map brings into view does not arrive underneath it. Landscape has the panel on
+ * the right; portrait has the standings under the chrome, and its tray sits
+ * below the map rather than over it.
+ */
+export const GAME_MAP_INSETS = {
+  landscape: {
+    top: CHROME_CLEARANCE,
+    right: PANEL_WIDTH + PANEL_MARGIN,
+    bottom: 0,
+    left: 0,
+  },
+  portrait: { top: CHROME_CLEARANCE + 80, right: 0, bottom: 0, left: 0 },
+};
+
 /**
  * Portrait ceiling on the tray. The tray is content-sized, and collapsed it
  * stays well under this; the cap only bites when the player expands the guess

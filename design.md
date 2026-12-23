@@ -306,10 +306,17 @@ landscape/portrait, chrome clearance, the portrait tray's ceiling — stays in
      from the edge it is attached to: the tray up from the bottom in portrait,
      the card down from the top in landscape. Staged, so the map reads as the
      page and the panel as the thing placed on it.
+- **The map moves only to show something out of sight.** A typed guess or a
+  missed answer that is off screen, or under the chrome, is glided to: 450ms plus
+  350ms per screen travelled, up to 1.1s, eased at both ends, and no further than
+  it takes. A long glide pulls back on the way so its direction can be read. A
+  country already in sight moves nothing, a guess made on the map moves nothing,
+  and a touch stops the glide. When the tray grows or shrinks, the land stays
+  where it is on screen.
 - `prefers-reduced-motion: reduce` collapses spatial motion globally in
   `src/index.css`; the press still recolours, so nothing loses its feedback. The
-  glide is the one piece of motion that rule cannot reach — it is a Web
-  Animation, not a CSS one — so it checks the query itself.
+  lockup's glide and the map's are the motion that rule cannot reach — neither
+  is CSS — so each checks the query itself, and the map then moves in one step.
 - The focus ring is **never** animated.
 
 ## Microinteractions stance

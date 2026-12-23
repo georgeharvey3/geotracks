@@ -27,8 +27,19 @@ interface SpotifyPlaybackEvent {
   data: SpotifyPlaybackData;
 }
 
+interface SpotifyPlaybackError {
+  code: string;
+  message: string;
+  /** False when trying the same track again cannot help. */
+  recoverable: boolean;
+}
+
 interface SpotifyEmbedController {
-  togglePlay(): void;
+  /** Starts from idle as well as from a pause. Safe to repeat. */
+  resume(): void;
+  pause(): void;
+  /** Plays from the top, without reloading the embed. */
+  restart(): void;
   seek(position: number): void;
   loadUri(uri: string): void;
   addListener(event: "ready", callback: () => void): void;
@@ -36,6 +47,10 @@ interface SpotifyEmbedController {
   addListener(
     event: "playback_update",
     callback: (e: SpotifyPlaybackEvent) => void,
+  ): void;
+  addListener(
+    event: "error",
+    callback: (e: { data?: SpotifyPlaybackError }) => void,
   ): void;
   destroy(): void;
 }

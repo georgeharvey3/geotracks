@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import Game from "../Game/Game";
 import { useGame } from "../../context/GameContext";
 import { GAME_MODES, NUM_COMPETITION_TURNS } from "../../state/gameReducer";
@@ -35,15 +35,16 @@ const GameScreen = () => {
 
   // Auto-play a new question's clip once it becomes ready (desktop only). Fire
   // only on the not-ready -> ready transition so bumping questionIndex (while
-  // the previous clip is still marked ready) can't trigger a premature toggle.
-  useEffect(() => {
+  // the previous clip is still marked ready) can't start it early.
+  // A layout effect, so the button never paints as Play on the way to playing.
+  useLayoutEffect(() => {
     const becameReady = !wasReadyRef.current && player.songReady;
     wasReadyRef.current = player.songReady;
     if (!becameReady) return;
     const swapped = swapPendingRef.current;
     swapPendingRef.current = false;
     if (swapped || (state.questionIndex > 0 && window.innerWidth >= 1024)) {
-      player.togglePlay();
+      player.play();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player.songReady, state.questionIndex]);
@@ -86,6 +87,7 @@ const GameScreen = () => {
       songFinished={player.songFinished}
       onPlayClicked={player.onPlayClicked}
       songPlaying={player.songPlaying}
+      songStarting={player.songStarting}
       onFormSubmit={onFormSubmit}
       finished={state.finished}
       errorMessage={state.errorMessage}

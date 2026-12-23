@@ -73,3 +73,13 @@ where the app cannot hear it.
 - `src/Components/GameScreen/GameScreen.tsx` — the dispatch, and the unasked play of the new cut.
 - `src/Components/ExploreScreen/ExploreScreen.tsx` — the skip.
 - `src/Components/ControlPanel/ControlPanel.tsx`, `PlayerControls.tsx` — what the player is told.
+
+## Update, December 2026
+
+The embed now says so. Asked to play a track it cannot, it emits an `error` event with
+`recoverable: false`, within milliseconds. `useSpotifyPlayer` takes that as the verdict, so the swap no
+longer costs three seconds. The clock stays as the fallback, for an embed that says nothing.
+
+Silence also had a second meaning this decision missed: a browser that refuses to auto-play. The embed
+then sends `playback_started` and reports itself paused, and the clock used to swap a perfectly good
+cut. `playback_started` now counts as proof that the track can play.

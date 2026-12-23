@@ -19,6 +19,7 @@ interface ControlPanelProps {
   songFinished: boolean;
   onPlayClicked: (e: React.MouseEvent<HTMLButtonElement>) => void;
   songPlaying: boolean;
+  songStarting: boolean;
   onFormSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   finished: boolean;
   errorMessage: string;
@@ -49,6 +50,7 @@ const ControlPanel = (props: ControlPanelProps) => (
         albumUnplayable={props.albumUnplayable}
         songFinished={props.songFinished}
         songPlaying={props.songPlaying}
+        songStarting={props.songStarting}
         onRetryLoad={props.onRetryLoad}
         onPlayClicked={props.onPlayClicked}
       />

@@ -17,6 +17,7 @@ interface GameProps {
   songFinished: boolean;
   onPlayClicked: (e: React.MouseEvent<HTMLButtonElement>) => void;
   songPlaying: boolean;
+  songStarting: boolean;
   onFormSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   finished: boolean;
   errorMessage: string;
@@ -82,6 +83,7 @@ const Game = (props: GameProps) => {
         songFinished={props.songFinished}
         onPlayClicked={props.onPlayClicked}
         songPlaying={props.songPlaying}
+        songStarting={props.songStarting}
         onFormSubmit={props.onFormSubmit}
         finished={props.finished}
         errorMessage={props.errorMessage}
